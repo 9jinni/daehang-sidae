@@ -1,16 +1,17 @@
 <!doctype html><html lang="ko"><meta charset=utf-8><title>함교</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#02070d;color:#cefbff;font:1.65cqw monospace;overflow:hidden}
-/* 함교 그림(16:9)을 19.5:9 틀에 꽉 채움: 아래 콘솔 기준으로 맞추고 위쪽(천장)이 잘림 */
-main{position:absolute;left:50%;bottom:0;margin-left:calc(max(100vw,177.778vh) / -2);width:max(100vw,177.778vh);aspect-ratio:16/9;background:url(bridge.png) center/100% 100%;container-type:inline-size}
+/* 조종석 그림(cockpit-frame.png, 19.5:9)이 틀 전체를 채움. 앞 유리는 투명이라 뒤 canvas의 우주가 보임 */
+main{position:absolute;inset:0;background:#02070d;container-type:inline-size;overflow:hidden}
+#frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 canvas,section,svg{position:absolute;inset:0;width:100%;height:100%}
 section{position:fixed}
 a,button{position:absolute;cursor:pointer;color:#a4faff;text-decoration:none;background:none;border:none;font:bold 1.5cqw monospace;letter-spacing:.09em;display:grid;place-items:end center;padding:0}
 a:hover,button:hover,:focus-visible{filter:brightness(1.5);outline:1px solid #7cffff99;border-radius:12px}
 span{background:#021524e8;border-bottom:2px solid currentColor;padding:.22em .75em;text-shadow:0 0 8px;box-shadow:0 0 14px #29cff43d}
-#chart{left:42%;top:69%;width:16%;height:29%;background:radial-gradient(ellipse,#67eaff55,transparent 65%)}
-#cargo,#ship{top:78%;width:19%;height:21%}#cargo{left:5%}#ship{right:5%}
-#refinery{left:25.5%;top:84%;width:13%;height:15%}
+#chart{left:43%;top:76%;width:14%;height:24%;background:radial-gradient(ellipse,#67eaff40,transparent 65%)}
+#cargo,#ship{top:82%;width:13%;height:18%}#cargo{left:8.5%}#ship{right:7.5%}
+#refinery{left:21.5%;top:85%;width:9%;height:15%}
 #ship.alert{color:#ff786a;background:radial-gradient(ellipse,#ff1b10a8,transparent 70%);animation:alarm 1s infinite alternate}
 #ship.alert:before{content:'';position:absolute;top:30%;width:1.3cqw;height:1.3cqw;border-radius:100%;background:#fff;box-shadow:0 0 6px 4px red,0 0 28px 14px red}
 @keyframes alarm{to{filter:brightness(1.8)}}
@@ -19,7 +20,7 @@ h2{margin:3%;font:2.3cqw monospace;letter-spacing:.1em}
 #close{top:3%;right:2%;padding:1em}
 text{fill:#cefbff;font:18px monospace;letter-spacing:2px}
 </style>
-<main><canvas width="1600" height="900"></canvas>
+<main><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
 <a id="cargo" href="salvage-board.html"><span>자원 회수</span></a>
 <a id="refinery" href="salvage-board.html#refinery"><span>정제실</span></a>
 <button id="chart"><span>전체 맵</span></button>
@@ -53,8 +54,7 @@ function statusLight(){
 onpageshow=onstorage=statusLight;statusLight()
 // ── 조종(비행기식): W 상승 · S 하강 · A/D 선회 · Q 속도 올리기 · E 속도 내리기 · Space 광선 (방향키도 상승·하강·선회) ──
 const ctx=document.querySelector('canvas').getContext('2d')
-ctx.clip(new Path2D("M0 0H66L460 149L590 470L516 560L0 639Z M476 0H1115L925 530H672Z M1202 0H1600V639L1080 560L1006 470L1140 149Z"))
-const CX=800,CY=262,FOCAL=520,SPREAD=3.2
+const CX=800,CY=300,FOCAL=520,SPREAD=3.2
 const KEYS={w:'climb',arrowup:'climb',s:'dive',arrowdown:'dive',a:'left',arrowleft:'left',d:'right',arrowright:'right',q:'faster',e:'slower',' ':'fire'}
 const held={climb:false,dive:false,left:false,right:false,faster:false,slower:false,fire:false}
 const ship={speed:.06,turn:0,roll:0,pitch:0,hull:100,heat:0,overheat:false,score:0,shake:0,cool:0,down:0}
@@ -70,9 +70,9 @@ addEventListener('keyup',e=>setKey(e,false))
 addEventListener('blur',()=>{for(const k in held)held[k]=false})
 addEventListener('pointerdown',()=>focus())
 function newStar(z){return{x:(Math.random()*2-1)*SPREAD,y:(Math.random()*2-1)*SPREAD*.6,z:z??Math.random()*.98+.02,px:null,py:null}}
-const stars=Array.from({length:700},()=>newStar())
+const stars=Array.from({length:450},()=>newStar())
 // 창밖 원경(은하수 띠 + 먼 별)을 한 번 그려 두고, 선회하면 옆으로 돌림 (가로로 이어지는 파노라마)
-const PANO_W=4800,PANO_H=900
+const PANO_W=4096,PANO_H=1024
 const pano=document.createElement('canvas');pano.width=PANO_W;pano.height=PANO_H
 {
  const p=pano.getContext('2d')
@@ -99,6 +99,9 @@ const pano=document.createElement('canvas');pano.width=PANO_W;pano.height=PANO_H
  }
  p.globalAlpha=1
 }
+// Codex 그림 space-bg.png(좌우 이어지는 4096×1024)가 오면 코드로 그린 원경을 덮어씀
+{const img=new Image();img.onload=()=>pano.getContext('2d').drawImage(img,0,0,PANO_W,PANO_H);img.src='space-bg.png'}
+const rockImgs=[1,2,3,4].map(n=>{const i=new Image();i.src='asteroid-'+n+'.png';return i})
 let heading=0                    // 누적 선회 각도(파노라마 위치)
 let elevation=0                  // 누적 상승/하강 각도(파노라마 위아래 위치)
 const mainEl=document.querySelector('main')
@@ -108,7 +111,7 @@ function newRock(z){
  const r=.03+Math.random()*.06
  return{x:(Math.random()*2-1)*SPREAD*.2,y:(Math.random()*2-1)*SPREAD*.09+.08,z:z??.35+Math.random()*.65,r,
   rot:Math.random()*7,spin:(Math.random()-.5)*1.2,hp:r>.075?3:r>.05?2:1,flash:0,
-  shape:Array.from({length:11},()=>.72+Math.random()*.38),
+  img:Math.floor(Math.random()*4),
   tone:['#6d5a4c','#5d5f66','#74604a','#4e5560'][Math.floor(Math.random()*4)]}
 }
 const rocks=Array.from({length:9},()=>newRock())
@@ -124,43 +127,45 @@ function boom(x,y,R,tone){
 const hudCss=document.createElement('style')
 hudCss.textContent=`
 .hud{position:absolute;pointer-events:none;color:#a4faff;text-shadow:0 0 6px #29cff4;font-family:monospace}
-#hull{left:50%;top:19.3%;transform:translateX(-50%);width:30cqw;text-align:center;font:bold .9cqw monospace;letter-spacing:.2em}
+#hull{left:50%;top:3.2%;transform:translateX(-50%);width:30cqw;text-align:center;font:bold .9cqw monospace;letter-spacing:.2em}
 #hull .bar{display:flex;gap:.25cqw;margin-top:.25cqw;padding:.2cqw;border:1px solid #6fefff88;background:#02121e99;clip-path:polygon(2% 0,98% 0,100% 100%,0 100%)}
 #hull .bar i{flex:1;height:.75cqw;background:linear-gradient(#bffcff,#2fc6e6);box-shadow:0 0 6px #29cff4}
 #hull .bar i.off{background:#0b2a37;box-shadow:none}
 #hull.low .bar i{background:linear-gradient(#ffc4b6,#e6452f);box-shadow:0 0 6px #ff3b1f}
-#keys{left:50%;top:25.2%;transform:translateX(-50%);font-size:.72cqw;opacity:.55;white-space:nowrap}
-#sub{left:50%;top:29.5%;transform:translateX(-50%);width:max-content;max-width:33cqw;font:bold 1.05cqw sans-serif;color:#eaffff;background:#010a12c4;padding:.35cqw .9cqw;border-left:3px solid #ffc860;opacity:0;transition:opacity .25s;text-align:center}
+#keys{left:50%;top:10.6%;transform:translateX(-50%);font-size:.72cqw;opacity:.55;white-space:nowrap}
+#sub{left:50%;top:15.5%;transform:translateX(-50%);width:max-content;max-width:33cqw;font:bold 1.05cqw sans-serif;color:#eaffff;background:#010a12c4;padding:.35cqw .9cqw;border-left:3px solid #ffc860;opacity:0;transition:opacity .25s;text-align:center}
 #sub.on,#comm.on{opacity:1}
 #sub b{color:#ffc860}
-#comm{right:22.5%;top:20.5%;width:12.5cqw;display:flex;gap:.5cqw;align-items:stretch;padding:.35cqw;border:1px solid #6fefffaa;background:#021422cc;opacity:0;transition:opacity .3s;clip-path:polygon(0 0,92% 0,100% 14%,100% 100%,8% 100%,0 86%)}
-#comm .face{flex:none;width:6.2cqw;height:6.8cqw;background:#0a1d2a url(reina-base.png) 50% 4%/180% auto no-repeat;border:1px solid #6fefff66;position:relative;overflow:hidden}
+#comm{right:3.5%;top:4.5%;width:12.5cqw;display:flex;gap:.5cqw;align-items:stretch;padding:.35cqw;border:1px solid #6fefffaa;background:#021422cc;opacity:0;transition:opacity .3s;clip-path:polygon(0 0,92% 0,100% 14%,100% 100%,8% 100%,0 86%)}
+#comm .face{flex:none;width:6.2cqw;height:6.8cqw;background:#0a1d2a url(reina-comm.png) 50% 30%/150% auto no-repeat;border:1px solid #6fefff66;position:relative;overflow:hidden}
 #comm .face:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(#0000 0 2px,#29cff422 2px 3px);animation:scan 3s linear infinite}
 @keyframes scan{to{background-position:0 60px}}
 #comm .side{display:flex;flex-direction:column;justify-content:space-between;font-size:.72cqw;letter-spacing:.1em}
 #comm .wave{display:flex;align-items:flex-end;gap:2px;height:2.6cqw}
 #comm .wave i{width:.32cqw;background:#7ff6ff;animation:wv .5s ease-in-out infinite alternate}
 @keyframes wv{from{height:15%}to{height:100%}}
-#thrust{left:23.5%;top:42%;width:8.5cqw;text-align:center;font-size:.8cqw}
+#thrust{left:6%;top:40%;width:8.5cqw;text-align:center;font-size:.8cqw}
 #thrust .ring{width:6.4cqw;height:6.4cqw;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#7ff6ff calc(var(--p)*1%),#0d3342 0);-webkit-mask:radial-gradient(circle,#0000 58%,#000 60%);mask:radial-gradient(circle,#0000 58%,#000 60%)}
 #thrust b{display:block;margin-top:-4.6cqw;font-size:1.3cqw}
-#thrust small{display:block;margin-top:2.4cqw;opacity:.8}
-#weapon{right:23%;top:43%;width:10cqw;font-size:.8cqw;letter-spacing:.1em}
+#thrust small{display:block;margin-top:3.2cqw;white-space:nowrap;opacity:.8}
+#weapon{right:5%;top:42%;width:10cqw;font-size:.8cqw;letter-spacing:.1em}
 #weapon .heat{height:.7cqw;margin:.3cqw 0;border:1px solid #6fefff88;background:#02121e99}
 #weapon .heat i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7ff6ff,#ffd25e,#ff4a2a)}
 #weapon.hot{color:#ff8a6a;animation:blink .25s infinite alternate}
 @keyframes blink{to{opacity:.4}}
 #weapon b{font-size:1.6cqw;color:#eaffff}
+#hud .ic,.ic{display:inline-block;vertical-align:-.25em;width:1.3cqw;height:1.3cqw;margin-right:.3cqw;background:url(hud-icons.png) 0 0/400% 100% no-repeat;filter:drop-shadow(0 0 3px #29cff4)}
+.ic.i2{background-position:33.333% 0}.ic.i3{background-position:66.667% 0}.ic.i4{background-position:100% 0}
 #dmg{inset:0;background:radial-gradient(ellipse,#0000 55%,#ff1e0a88);opacity:0;transition:opacity .4s}`
 document.head.append(hudCss)
 mainEl.insertAdjacentHTML('beforeend',`
 <div class="hud" id="dmg"></div>
-<div class="hud" id="hull">선체 내구도<div class="bar">${'<i></i>'.repeat(10)}</div></div>
+<div class="hud" id="hull"><i class="ic"></i>선체 내구도<div class="bar">${'<i></i>'.repeat(10)}</div></div>
 <div class="hud" id="keys">W/S 상승·하강 · A/D 선회 · Q/E 속도 · SPACE 광선</div>
 <div class="hud" id="sub"></div>
-<div class="hud" id="comm"><div class="face"></div><div class="side"><span>REINA<br>· 무전</span><div class="wave">${[1,2,3,4,5,6].map(n=>`<i style="animation-delay:-${n*.13}s"></i>`).join('')}</div></div></div>
-<div class="hud" id="thrust"><div class="ring"></div><b>0</b><small>추진 %</small><small style="margin-top:.2cqw" id="alt">고도 0</small></div>
-<div class="hud" id="weapon">광선포<div class="heat"><i></i></div><span id="wstate">발사 가능</span><br>파괴 <b id="score">0</b></div>`)
+<div class="hud" id="comm"><div class="face"></div><div class="side"><span><i class="ic i4"></i>REINA<br>· 무전</span><div class="wave">${[1,2,3,4,5,6].map(n=>`<i style="animation-delay:-${n*.13}s"></i>`).join('')}</div></div></div>
+<div class="hud" id="thrust"><div class="ring"></div><b>0</b><small><i class="ic i2"></i>추진 %</small><small style="margin-top:.2cqw" id="alt">고도 0</small></div>
+<div class="hud" id="weapon"><i class="ic i3"></i>광선포<div class="heat"><i></i></div><span id="wstate">발사 가능</span><br>파괴 <b id="score">0</b></div>`)
 mainEl.append(map)   // 지도는 HUD 위에
 const $h=id=>document.getElementById(id)
 const hullBars=[...document.querySelectorAll('#hull .bar i')]
@@ -207,8 +212,8 @@ function fly(now){
  const off=((heading*FOCAL*SPREAD*.35)%PANO_W+PANO_W)%PANO_W
  ctx.save()
  ctx.translate(CX,CY);ctx.scale(zoom,zoom);ctx.translate(-CX,-CY)
- const voff=((elevation*FOCAL*SPREAD*.35)%PANO_H+PANO_H)%PANO_H
- for(const base of [-off,-off+PANO_W])for(const vb of [voff-PANO_H,voff])ctx.drawImage(pano,base-800,vb)
+ const vb=-(PANO_H-739)/2+140*Math.tanh(elevation*FOCAL*SPREAD*.35/300)   // 올라가면 원경이 아래로(끝까지는 안 감)
+ for(const base of [-off,-off+PANO_W])ctx.drawImage(pano,base-800,vb)
  ctx.restore()
  ctx.strokeStyle=ctx.fillStyle='#e2f8ff'
  const streak=Math.abs(ship.speed)>.25
@@ -235,7 +240,7 @@ function fly(now){
  }
  ctx.globalAlpha=1
  // 소행성: 멀리서 점점 다가옴(가까운 것을 나중에 그림)
- const rx=CX-ship.turn*18, ry=CY+22+ship.pitch*14
+ const rx=CX-ship.turn*18, ry=CY+ship.pitch*14
  let aimed=null
  rocks.sort((a,b)=>b.z-a.z)
  for(const a of rocks){
@@ -247,7 +252,7 @@ function fly(now){
   if(Math.abs(a.x)>SPREAD*1.3||Math.abs(a.y)>SPREAD*.8){Object.assign(a,newRock(1));continue}
   const {sx,sy,R}=rockScreen(a)
   if(a.z<.09){   // 코앞까지 옴: 조준 근처면 충돌
-   if(Math.abs(sx-CX)<R*.8&&Math.abs(sy-CY-40)<R*.8&&!ship.down){
+   if(Math.abs(sx-CX)<R*.8&&Math.abs(sy-CY)<R*.8&&!ship.down){
     ship.hull=Math.max(0,ship.hull-Math.round(6+a.r*90));ship.shake=.55
     $h('dmg').style.opacity=1;setTimeout(()=>$h('dmg').style.opacity=0,350)
     say(pick(lines.crash),3)
@@ -257,13 +262,8 @@ function fly(now){
   ctx.save()
   ctx.globalAlpha=Math.min(1,(1-a.z)*2.2)
   ctx.translate(sx,sy);ctx.rotate(a.rot)
-  ctx.beginPath()
-  a.shape.forEach((k,i)=>{const t=i/a.shape.length*Math.PI*2;ctx[i?'lineTo':'moveTo'](Math.cos(t)*R*k,Math.sin(t)*R*k)})
-  ctx.closePath()
-  const g=ctx.createRadialGradient(-R*.35,-R*.35,R*.1,0,0,R*1.1)
-  g.addColorStop(0,a.flash?'#ffffff':'#b8a690');g.addColorStop(.45,a.flash?'#ffe3a0':a.tone);g.addColorStop(1,'#120f12')
-  ctx.fillStyle=g;ctx.fill()
-  ctx.strokeStyle='#7fd9ff55';ctx.lineWidth=Math.max(1,R*.05);ctx.stroke()
+  if(a.flash)ctx.filter='brightness(2.6)'
+  ctx.drawImage(rockImgs[a.img],-R*1.15,-R*1.15,R*2.3,R*2.3)
   ctx.restore()
   if(Math.hypot(sx-rx,sy-ry)<R+14&&(!aimed||a.z<aimed.z))aimed=a
  }
@@ -290,7 +290,7 @@ function fly(now){
  }
  for(let i=beams.length-1;i>=0;i--){
   const b=beams[i];b.life-=dt;if(b.life<=0){beams.splice(i,1);continue}
-  const gx=b.side?905:695,gy=528
+  const gx=b.side?1108:672,gy=520
   ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=b.life/.09
   for(const [w,c] of [[16,'#1fb8ff55'],[7,'#7ff6ffcc'],[2.5,'#ffffff']]){
    ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(b.tx,b.ty);ctx.stroke()}
