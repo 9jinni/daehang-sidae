@@ -290,14 +290,47 @@ nav #del{background:#a72a37;color:white;font-weight:bold;border:2px solid #260f2
 #dock{background:url(salvage-conveyor.webp) 0 0/auto 100% repeat-x!important;border:0!important;border-top:1px solid #6fefff55!important;box-shadow:0 4px 10px #000c!important;animation:belt 1.2s linear infinite!important}
 @keyframes belt{to{background-position:var(--slat,40px) 0}}
 </style>
-<link rel="stylesheet" href="comms.css"><link rel="stylesheet" href="landscape.css?v=42"><main><header><a href="bridge.html" style="color:white;text-decoration:none;padding:7px 3px;white-space:nowrap">‹ 함교</a><div><span id=health></span> <output id=points></output> CR　대기 <output id=sets></output></div></header>
+<link rel="stylesheet" href="comms.css"><link rel="stylesheet" href="landscape.css?v=42"><style>
+/* ── 오른쪽 패널: 레이나 액자 크게 + 액자 아래 수리반·정제반·채굴반, 버튼은 함교 그림체(2026-12-20) ── */
+#mineCrew{cursor:default}
+button.ico{position:relative;background:none!important;border:9px solid transparent!important;border-image:url(panel-button.webp) 52 fill / 9px stretch!important;padding:0!important;color:#cdfaff!important;text-shadow:0 0 6px #29cff4,0 1px 2px #000;font-weight:700;box-shadow:none!important;display:flex;align-items:center;justify-content:center;gap:.3em;line-height:1.1}
+button.ico:before{content:'';flex:none;width:1.9em;height:1.9em;background:url(panel-icons.webp) calc(var(--i,0) * 20%) 0/600% 100% no-repeat;filter:drop-shadow(0 0 3px #29cff4)}
+button.ico[data-i="0"]{--i:0}button.ico[data-i="1"]{--i:1}button.ico[data-i="2"]{--i:2}button.ico[data-i="3"]{--i:3}button.ico[data-i="4"]{--i:4}button.ico[data-i="5"]{--i:5}
+button.ico:hover:not(:disabled){filter:brightness(1.25)}
+button.ico:disabled{filter:grayscale(.6) brightness(.7)}
+button.ico.here{filter:brightness(1.15);color:#fff!important;outline:1px solid #6fefff;outline-offset:-3px}
+button.ico.alert{color:#ffd2c4!important;text-shadow:0 0 6px #ff5a2a!important;animation:alertPulse 1.2s ease-in-out infinite}
+#warehouse.urgent{color:#ffe0a0!important;text-shadow:0 0 6px #ff9a2a!important}
+@keyframes alertPulse{50%{filter:brightness(1.35)}}
+#crew{display:flex;gap:3px}
+#crew button{flex:1;min-width:0;flex-direction:column;gap:1px;font-size:11px;padding:2px 0}
+#crew button:before{width:2.1em;height:2.1em}
+@media(orientation:landscape) and (max-height:600px){
+ main aside{top:13%;height:12%}
+ main #radio{top:26.5%;height:54%;display:flex;flex-direction:column;gap:3px;padding:3px;background:linear-gradient(#0b1a2b,#06101c);border:1px solid #6fefff55;border-radius:6px;box-shadow:0 0 10px #29cff422}
+ #radio #portrait{flex:1;width:100%;height:auto;min-height:0;border-color:#6fefff88;border-radius:4px;background-position:center 18%}
+ #radio #radioText{position:absolute;left:5px;right:5px;bottom:calc(var(--crewH) + 8px);max-height:40%;padding:3px 6px;background:linear-gradient(transparent,#020a14e8 30%);border-radius:0 0 4px 4px;overflow:auto;pointer-events:none}
+ #radio #statusBar{font-size:10.5px;color:#ffe2a8;line-height:1.3;text-shadow:0 1px 2px #000}
+ #radio{--crewH:21%}
+ #crew{flex:none;height:var(--crewH)}
+ main nav{height:auto;top:auto;bottom:var(--pad);height:17%;flex-direction:row!important;gap:3px}
+ main nav button.ico{flex:1 1 0!important;height:100%!important;flex-direction:column;gap:0;font-size:10px!important;letter-spacing:-.02em}
+ button.ico{white-space:nowrap}
+ #crew button,main nav button.ico{font-size:10px!important}
+ #crew button,main nav button.ico{justify-content:flex-end!important;padding-bottom:1px!important}
+ #crew button:before,main nav button.ico:before{position:absolute;left:50%;top:-4px;height:calc(100% - 8px);width:auto;aspect-ratio:1;transform:translateX(-50%);opacity:.55;z-index:-1}
+ #crew button,main nav button.ico{isolation:isolate}
+ #radio{--crewH:23%!important}
+ header{font-size:11px!important;line-height:1.25}
+}
+</style><main><header><a href="bridge.html" style="color:white;text-decoration:none;padding:7px 3px;white-space:nowrap">‹ 함교</a><div><span id=health></span> <output id=points></output> CR　대기 <output id=sets></output></div></header>
 <section><div><div id=plant><img alt="" draggable="false" id=hangar src="salvage-hangar.webp"><img alt="" draggable="false" id=freighter src="salvage-freighter.webp"><img alt="" draggable="false" id=station src="salvage-station.webp"><button id="skipDock" hidden>건너뛰기 »</button>
 <button id=waiting hidden></button><div id=rail></div><div id=bot>
 <img alt="" draggable="false" class=botImg src="salvage-bot.webp"><div id=wire></div><div id=hand><div id=payload></div>
 <img alt="" draggable="false" class=clawImg src="salvage-claw.webp"></div></div>
 <div id=belts></div>
 <div id=dock><div id=horizontalBeltRow><div id=row></div></div></div>
-</div><div id="radio"><div id="portrait"><iframe id="reinaFeed" tabindex="-1" title="레이나 통신" src="reina-layers.html#radio"></iframe></div><div id="radioText"><strong>REINA</strong><div id=statusBar aria-live=polite></div></div></div><nav><button id=del aria-label="하단 한 줄 즉시 폐기"><b>❯❯</b> 한 줄 폐기</button><button id=cancel>선택 취소</button><button id=warehouse>정제실</button><button id=dockRepair>함선 수리</button><button id=shop>설비 강화</button><button id=reset>새 채굴</button></nav></div>
+</div><div id="radio"><div id="portrait"><iframe id="reinaFeed" tabindex="-1" title="레이나 통신" src="reina-layers.html#radio"></iframe></div><div id="radioText"><strong>REINA</strong><div id=statusBar aria-live=polite></div></div><div id=crew><button id=dockRepair class=ico data-i=0>수리반</button><button id=warehouse class=ico data-i=1>정제반</button><button id=mineCrew class="ico here" data-i=2 aria-current=page>채굴반</button></div></div><nav><button id=del class=ico data-i=3 aria-label="하단 한 줄 즉시 폐기">한 줄 폐기</button><button id=cancel hidden>선택 취소</button><button id=shop class=ico data-i=4>설비 강화</button><button id=reset class=ico data-i=5>새 채굴</button></nav></div>
 <aside title="세로 5~8개에 각각 1, 2, 5, 20점 · 해당 광석을 모두 비우면 2배"><div class=line><small>함선 창고</small><output id=total></output></div><div id=stock></div>
 <b>자동 입고 조건</b><p>같은 광석을 맨 아래부터 연속로 5개 이상 쌓거나, 맨 아래 가로 한 줄을 맞추세요.</p>
 <p>5개 +1점 · 6개 +2점<br>7개 +5점 · 8개 +20점</p><p>보관함까지 해당 종류를 모두 비우면 점수 2배!</p></aside></section></main>
@@ -799,7 +832,7 @@ function updateUI(){
  const width=Math.max(NUM_BELTS,MAX_BELT_HEIGHT)
  $('#row').style.gridTemplateColumns='repeat('+width+',1fr)'
  $('#row').innerHTML=Array.from({length:width},(_,i)=>slot(horizontalBelt[i])).join('')
- if(targetLane!==null&&!isAnimating)centerLane();document.querySelectorAll('nav button').forEach(b=>b.disabled=isAnimating);$('#del').disabled=isAnimating||!belts.some(c=>c.length);refresh()
+ if(targetLane!==null&&!isAnimating)centerLane();document.querySelectorAll('nav button,#crew button').forEach(b=>b.disabled=isAnimating);$('#del').disabled=isAnimating||!belts.some(c=>c.length);refresh()
 }
 $('#belts').onclick=e=>{
  let b=e.target.closest('.lane');if(!b||isAnimating)return
@@ -878,7 +911,7 @@ function refresh(){
   waiting.textContent=label+' 대기 · 창고 가득 참 · 정제하기 ›'
   if(match)document.querySelectorAll('.lane')[match.beltIdx].classList.add('pending')
  }
- $('#warehouse').textContent=(full?'정제실 꽉 참 ':'정제실 ')+bays.length+'/'+capacity
+ $('#warehouse').textContent=(full?'정제반 꽉 참 ':'정제반 ')+bays.length+'/'+capacity
  $('#warehouse').classList.toggle('urgent',full)
  $('#sets').textContent=left
  $('#points').textContent=credits.toLocaleString();repairLabel()
@@ -966,8 +999,8 @@ addEventListener('pageshow',checkRepair)
 addEventListener('storage',e=>{if(e.key==='voyage1')checkRepair()})
 function repairLabel(){
  const count=faults.length,rate=efficiency()
- $('#dockRepair').innerHTML=count?'수리팀 '+count+'<br>'+rate+'%':'수리 연습'
- $('#dockRepair').style.background=count?'#ac392a':''
+ $('#dockRepair').innerHTML=count?'수리반 '+count+'<br>'+rate+'%':'수리반'
+ $('#dockRepair').classList.toggle('alert',!!count)
  $('#reset').textContent=rate?'새 채굴':'생산 정지'
  $('#health').title='채굴량 · 분리 속도 · 정제 수익 및 충전량에 적용'
  $('#health').textContent=(rate?'효율 '+rate+'%':'생산 정지')+(count?' · 고장 '+count:'')
