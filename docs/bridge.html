@@ -8,6 +8,7 @@ a:hover,button:hover,:focus-visible{filter:brightness(1.5);outline:1px solid #7c
 span{background:#021524e8;border-bottom:2px solid currentColor;padding:.22em .75em;text-shadow:0 0 8px;box-shadow:0 0 14px #29cff43d}
 #chart{left:42%;top:69%;width:16%;height:29%;background:radial-gradient(ellipse,#67eaff55,transparent 65%)}
 #cargo,#ship{top:78%;width:19%;height:21%}#cargo{left:5%}#ship{right:5%}
+#refinery{left:25.5%;top:84%;width:13%;height:15%}
 #ship.alert{color:#ff786a;background:radial-gradient(ellipse,#ff1b10a8,transparent 70%);animation:alarm 1s infinite alternate}
 #ship.alert:before{content:'';position:absolute;top:30%;width:1.3cqw;height:1.3cqw;border-radius:100%;background:#fff;box-shadow:0 0 6px 4px red,0 0 28px 14px red}
 @keyframes alarm{to{filter:brightness(1.8)}}
@@ -18,6 +19,7 @@ text{fill:#cefbff;font:18px monospace;letter-spacing:2px}
 </style>
 <main><canvas width="1600" height="900"></canvas>
 <a id="cargo" href="salvage-board.html"><span>자원 회수</span></a>
+<a id="refinery" href="salvage-board.html#refinery"><span>정제실</span></a>
 <button id="chart"><span>전체 맵</span></button>
 <a id="ship" href="repair-board.html"><span></span></a>
 <section hidden>

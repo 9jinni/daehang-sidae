@@ -1158,4 +1158,15 @@ if(resume()){
  newDrops=belts.flatMap((col,beltIdx)=>col.map((_,rowIdx)=>({beltIdx,rowIdx,delay:0})))
  dockShip()
 }else initGame()
+// 함교 "정제실" 버튼: salvage-board.html#refinery 로 오면 입항 연출을 건너뛰고 정제실을 바로 연다
+if(location.hash==='#refinery'){
+ history.replaceState(null,'',location.pathname+location.search)
+ const skip=document.querySelector('#skipDock')
+ const openRefinery=()=>{
+  if(skip&&!skip.hidden)skip.click()
+  if(isAnimating)return setTimeout(openRefinery,100)
+  warehouse()
+ }
+ setTimeout(openRefinery,50)
+}
 </script></html>
