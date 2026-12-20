@@ -599,11 +599,16 @@ function solve(lv,f){
  const id='s'+i,k=lv.tray[f[id]]?.k
  inputs[id]=x
  const y=advance(x,k)
- if(k&&x&&!y)jams.push({slot:id,why:parts[k][0]+' needs '+names[parts[k][1]]+''})
+ if(k&&x&&!y)jams.push({slot:id,why:parts[k][0]+' needs '+(names[parts[k][1]]||'↻')})
  outputs[id]=x=y
  }
  actual.push(x);if(!match(x,lv.targets[row]))good=false
  }
+ // 갈라지는 첫 칸은 회전축 두 개로 나가므로 ↻ 출력이 아니면 걸림
+ const k0=lv.tray[f.s0]?.k
+ if(lv.dual&&k0&&parts[k0][2]!=='r')jams.push({slot:'s0',why:'Split needs ↻ out'})
+ // 움직임이 안 맞는 부품이 하나라도 있으면 축 전체가 잠겨 모두 멈춤(구동 기어 포함)
+ if(jams.length){for(const id in outputs)outputs[id]=null;actual=actual.map(()=>null);good=false}
  return {actual,good,inputs,outputs,jams,gears:[],edges:[]}
 }
 const paint=MAT(0x317587),red=MAT(0xb14d39),glow=new THREE.MeshBasicMaterial({color:0x77ffcf}),pale=MAT(0xd3e6ed)
@@ -741,7 +746,7 @@ function build(lv,state){
  pointers.push([pointer(glow,.03),pointer(brass,.23)])
  }
  lv.tick=(time,res)=>{
- source.rotation.z=-time
+ if(!res.jams.length)source.rotation.z=-time  // 걸리면 구동 기어도 멈춤
  for(let s of lv.slots){let mesh=slotObj[s.id].mesh;if(!mesh)continue
  let a=res.inputs[s.id],b=res.outputs[s.id]
  mesh.userData.tick(b?a.fn(time):.6,b?b.fn(time):.5)}
@@ -918,7 +923,7 @@ function speedPanel(res){
  const dual=goal.length===2
  goal.forEach((g,i)=>{
    const missing=LV.kit?!res.actual[i]:outputOf(LV,res)==null
-   const jam=LV.kit?res.jams.some(j=>LV.paths[i].some(id=>'s'+id===j.slot)):res.jams.length>0
+   const jam=res.jams.length>0
    if(jam)now[i]='JAM 0×'
    else if(missing)now[i]='OFF 0×'
    const channel=dual?'AB'[i]+' ':'OUT '
