@@ -49,11 +49,12 @@ button{font:inherit;cursor:pointer}
 .card .n{position:absolute;right:6px;top:4px;color:var(--brass);font-weight:700;font-size:12px}
 .card .k{color:var(--dim);font-size:10px}
 #drag{position:fixed;pointer-events:none;z-index:9;display:none;opacity:.85}
-.tag{position:fixed;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font-size:12px;font-weight:600;padding:2px 7px;border-radius:5px;background:rgba(8,14,20,.8);color:#dfe8ee}
-.tag.motor{background:rgba(90,20,14,.88);color:#ffd3cc}
-.tag.need{background:rgba(14,60,36,.92);color:#c8ffdf}
-.tag.cur{background:rgba(8,14,20,.6);color:#cfe3ef;font-weight:500;font-size:11px}
-.tag.q{background:none;font-size:20px;font-weight:800;color:#fff;text-shadow:0 0 6px #000,0 0 2px #000}
+.tag{position:fixed;transform:translate(-50%,-50%);pointer-events:none;white-space:pre;z-index:4;font:600 11.5px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.05em;padding:3px 10px 3px 9px;border:1px solid rgba(111,239,255,.5);border-left:3px solid #6fefff;background:linear-gradient(90deg,rgba(4,20,30,.86),rgba(4,20,30,.6));color:#c4f9ff;text-shadow:0 0 6px rgba(41,207,244,.55);box-shadow:0 0 10px rgba(41,207,244,.18) inset;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)}
+.tag.motor{border-color:rgba(255,176,87,.6);border-left-color:#ffb057;color:#ffe0bd;text-shadow:0 0 6px rgba(255,140,40,.55);background:linear-gradient(90deg,rgba(40,18,6,.86),rgba(40,18,6,.6))}
+.tag.need{border-color:rgba(125,255,196,.55);border-left-color:#7dffc4;color:#d2ffe9;text-shadow:0 0 6px rgba(60,230,150,.5);background:linear-gradient(90deg,rgba(4,30,20,.88),rgba(4,30,20,.6))}
+.tag.cur{font-weight:500;font-size:10.5px;opacity:.9}
+.tag.q{background:none;border:none;clip-path:none;box-shadow:none;font:800 20px system-ui;color:#fff;text-shadow:0 0 6px #000,0 0 2px #000;padding:0}
+#leaders{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
 #win{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}
 #win div{background:#0e1a22;border:1px solid var(--ok);border-radius:14px;padding:24px 34px;text-align:center}
 #win h2{margin:0 0 8px;color:var(--ok)}
@@ -524,7 +525,7 @@ function partNumber(lv,s,pos){
  t.el.style.color=['#65c6ff','#ff955a'][s.layer]||'#fff'
  t.el.dataset.slot=s.id
 }
-function tag(cls, getPos, getText){ const el = document.createElement('div'); el.className = 'tag ' + cls; document.body.appendChild(el); tags.push({ el, getPos, getText }); }
+function tag(cls, getPos, getText, getAt){ const el = document.createElement('div'); el.className = 'tag ' + cls; document.body.appendChild(el); tags.push({ el, getPos, getText, getAt: getAt||getPos }); }
 const Kit=(()=>{
 const pi=Math.PI,T=2*pi,C=Math.cos,S=Math.sin
 const names={r:'',x:'↔',y:'↕',o:'⤺⤻',i:'90°',p:'45°',d:'↕ Ⅱ'}
@@ -696,7 +697,7 @@ function build(lv,state){
  lv.view={cx:0,W:w,minY:-h/2,maxY:h/2}
  let start=-w/2+1.12,lastX=-start
  const source=wheel(root,start,0,.04,.71,brass,true)
- tag('motor',()=>new THREE.Vector3(start,1.65,0),()=>'IN ↻ 1×')
+ tag('motor',()=>new THREE.Vector3(start,1.65,0),()=>'IN ↻ 1×',()=>new THREE.Vector3(start,.4,0))
  disk(root,start,0,-.26,.15,steel,.56)
  const pointers=[]
  for(let [r,path] of lv.paths.entries()){
@@ -725,7 +726,7 @@ function build(lv,state){
  rod(root,-.49,steel,.18)(...prev,lastX,y)
  let t=lv.targets[r]
  disk(root,lastX,y,-.26,.15,steel,.55)
- tag('need',()=>new THREE.Vector3(lastX,y+(lv.dual&&r===1?-1:1)*(innerWidth<680?2.85:1.8),.2),()=>shaftLabel(r))
+ tag('need',()=>new THREE.Vector3(lastX,y+(lv.dual&&r===1?-1:1)*(innerWidth<680?2.85:1.8),.2),()=>shaftLabel(r),()=>new THREE.Vector3(lastX,y,.2))
  function pointer(mat,z){
  let g=group(root,lastX,y,z)
  if('riop'.includes(t.kind)){box(g,0,.38,0,.105,.82,.1,mat);disk(g,0,.76,0,.12,mat)}
@@ -819,8 +820,8 @@ function buildLevel(lv){
     const hit = new THREE.Mesh(new THREE.SphereGeometry(s.kind === 'belt' ? 0.6 : 0.45, 12, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.copy(hitPos); hit.userData.slot = s.id; g.add(hit); hitList.push(hit);
     slotObj[s.id] = { group: g, s, mesh: null, hit }; }
   // 이름표
-  tag('motor', () => new THREE.Vector3(M.x, M.y + 1.73, .6), () => 'IN ↻ 1×');
-  tag('need', () => targetObj.tagPos, () => shaftLabel(0));
+  tag('motor', () => new THREE.Vector3(M.x, M.y + 1.73, .6), () => 'IN ↻ 1×', () => new THREE.Vector3(M.x, M.y + .5, .6));
+  tag('need', () => targetObj.tagPos, () => shaftLabel(0), () => (targetObj.real||targetObj.block||targetObj.ghost).getWorldPosition(new THREE.Vector3()));
   for (const k in AX){ if (k === 'M'||k===E.axle) continue; tag('cur', () => new THREE.Vector3(AX[k].x, AX[k].y - 1.6, 0.6), () => { const r = S.res && S.res.ratio[k]; return S.jam || r === undefined ? '0×' : fmtSpeed(r)+'×'; }); }
   for (const s of lv.slots) partNumber(lv,s,()=>slotObj[s.id].hit.getWorldPosition(new THREE.Vector3()));
   // 글
@@ -1024,6 +1025,16 @@ function showBest(){ $('record').textContent='✓ '+JSON.parse(localStorage.fixe
 function resize(){ tags.forEach(t=>t.w=0);const v=$('view'); renderer.setSize(v.clientWidth,v.clientHeight);camera.aspect=v.clientWidth/v.clientHeight;camera.zoom=v.clientHeight<300&&v.clientWidth===innerWidth?1.42:1;camera.updateProjectionMatrix();if(LV)setView('front',true); }
 addEventListener('resize', resize); resize();
 let last = performance.now();
+// 이름표 화살표 선(SVG). 이름표마다 하나씩
+const leadSvg=document.createElementNS('http://www.w3.org/2000/svg','svg');leadSvg.id='leaders';document.body.appendChild(leadSvg)
+leadSvg.innerHTML='<style>g{stroke:#6fefff;fill:none;stroke-width:1.3;opacity:.85;filter:drop-shadow(0 0 3px #29cff4)}g.motor{stroke:#ffb057;filter:drop-shadow(0 0 3px #ff8a28)}g.need{stroke:#7dffc4;filter:drop-shadow(0 0 3px #3ce696)}g polygon{fill:currentColor;stroke:none}g{color:#6fefff}g.motor{color:#ffb057}g.need{color:#7dffc4}</style>'
+function leaderOf(t){
+ if(t.lead)return t.lead
+ const g=document.createElementNS('http://www.w3.org/2000/svg','g')
+ const line=document.createElementNS('http://www.w3.org/2000/svg','polyline'),head=document.createElementNS('http://www.w3.org/2000/svg','polygon')
+ g.append(line,head);leadSvg.append(g)
+ return t.lead={g,line,head}
+}
 function frame(now){
   const dt = Math.min(0.05, (now - last) / 1000); last = now; S.theta += dt * TAU * 0.35;
   if(LV?.kit&&S.res)LV.tick(S.theta,S.res);else if (LV && S.res){ const th = S.theta, res = S.res, jam = !!S.jam, R = ax => !jam && res.ratio[ax] !== undefined ? res.ratio[ax] : (ax === 'M' ? 1 : 0);
@@ -1044,29 +1055,36 @@ function frame(now){
   }
   if (camGoal){ camera.position.lerp(camGoal, 0.1); controls.target.lerp(tgtGoal, 0.1); if (camera.position.distanceTo(camGoal) < 0.05) camGoal = tgtGoal = null; }
   controls.update(); renderer.render(scene, camera);
-  const occupied=[]
-  const anchors=tags.filter(t=>t.slot&&t.getText()).map(t=>({t,p:t.getPos().clone().project(camera)}))
-  for (const t of tags){ const txt = t.getText(); if (!txt){ t.el.style.display = 'none'; continue; } const p = t.getPos().clone().project(camera);
-    if (p.z > 1||Math.abs(p.y)>1){ t.el.style.display = 'none'; continue; } t.el.style.display = ''; if(t.el.textContent!==txt){ t.el.textContent=txt;t.w=0 }
-    const v=$('view'),w=t.w||(t.w=t.el.offsetWidth),h=t.el.offsetHeight
-    let x=Math.max(w/2+2,Math.min(v.clientWidth-w/2-2,(p.x+1)*v.clientWidth/2))
-    let y=(1-p.y)*v.clientHeight/2+v.offsetTop
-    if(t.slot){
-      const group=anchors.filter(a=>Math.abs(a.p.x-p.x)*v.clientWidth/2<w+1&&Math.abs(a.p.y-p.y)*v.clientHeight/2<h+1)
-      x+=(group.findIndex(a=>a.t===t)-(group.length-1)/2)*(w+3)
-      x=Math.max(w/2+2,Math.min(v.clientWidth-w/2-2,x))
+  // 이름표(IN/OUT)는 3D 부품을 가리지 않게 옆 빈 곳에 두고, 화살표 선으로 부품을 가리킴
+  const occupied=[], v=$('view'), vw=v.clientWidth, vTop=v.offsetTop, vBot=vTop+v.clientHeight
+  const scr=p=>({x:(p.x+1)*vw/2,y:(1-p.y)*v.clientHeight/2+vTop})
+  const anchors=tags.filter(t=>t.getText()).map(t=>scr(t.getAt().clone().project(camera)))
+  for (const t of tags){ const txt = t.getText(); const lead=leaderOf(t)
+    if (!txt){ t.el.style.display = 'none'; lead.g.style.display='none'; continue; } const p = t.getPos().clone().project(camera);
+    if (p.z > 1||Math.abs(p.y)>1){ t.el.style.display = 'none'; lead.g.style.display='none'; continue; } t.el.style.display = ''; if(t.el.textContent!==txt){ t.el.textContent=txt;t.w=0 }
+    const w=t.w||(t.w=t.el.offsetWidth),h=t.el.offsetHeight, a0=scr(p), a=scr(t.getAt().clone().project(camera))
+    if(t.el.classList.contains('q')){ t.el.style.left=a0.x+'px';t.el.style.top=a0.y+'px';lead.g.style.display='none';continue }
+    // 바깥쪽(화면 가운데에서 먼 쪽) 위로 비스듬히 빼서 놓음. 다른 부품이나 이름표와 겹치면 더 멀리
+    const dir=a.x<vw/2?-1:1, up=a.y>vTop+60?-1:1
+    let x,y,ok=false
+    for(let k=0;k<5&&!ok;k++){
+      x=a.x+dir*(w/2+56+k*34); y=a.y+up*(58+k*16)
+      x=Math.max(w/2+4,Math.min(vw-w/2-4,x)); y=Math.max(vTop+h/2+4,Math.min(vBot-h/2-4,y))
+      ok=!anchors.some(b=>Math.abs(b.x-x)<w/2+30&&Math.abs(b.y-y)<h/2+26)&&!occupied.some(o=>Math.abs(o.x-x)<(o.w+w)/2+4&&Math.abs(o.y-y)<(o.h+h)/2+3)
     }
-    if(!t.el.classList.contains('q')){
-      if(anchors.some(a=>Math.abs((a.p.x+1)*v.clientWidth/2-x)<w/2+26&&Math.abs((1-a.p.y)*v.clientHeight/2+v.offsetTop-y)<h/2+14)){
-        x+=x<v.clientWidth/2?-w/2-32:w/2+32
-        x=Math.max(w/2+2,Math.min(v.clientWidth-w/2-2,x))
-      }
-      const sign=p.y>0?-1:1
-      for(let i=0;i<6&&occupied.some(o=>Math.abs(o.x-x)<(o.w+w)/2+3&&Math.abs(o.y-y)<(o.h+h)/2+2);i++)y+=sign*(h+3)
-      occupied.push({x,y,w,h})
-    }
-    if(t.el.classList.contains('need'))y=Math.max(v.offsetTop+h/2+2,Math.min(y,(getComputedStyle($('speeds')).position==='fixed'?v.offsetTop+v.clientHeight:$('speeds').getBoundingClientRect().top)-h/2-5))
-    t.el.style.left=x+'px';t.el.style.top=y+'px'; }
+    for(let k=0;k<6&&occupied.some(o=>Math.abs(o.x-x)<(o.w+w)/2+4&&Math.abs(o.y-y)<(o.h+h)/2+3);k++)y+=up*(h+4)
+    occupied.push({x,y,w,h})
+    t.el.style.left=x+'px';t.el.style.top=y+'px'
+    // 선: 이름표 가장자리 → 꺾임 → 부품 바로 앞(화살촉)
+    const ex=x-Math.sign(x-a.x||1)*w/2, ey=y, mx=ex-Math.sign(x-a.x||1)*14
+    const dx=a.x-mx, dy=a.y-ey, L=Math.hypot(dx,dy)||1, stop=Math.min(16,L*.3)
+    const tx=a.x-dx/L*stop, ty=a.y-dy/L*stop
+    lead.g.style.display=''
+    lead.line.setAttribute('points',`${ex},${ey} ${mx},${ey} ${tx},${ty}`)
+    const ang=Math.atan2(ty-ey,tx-mx), s1=7
+    lead.head.setAttribute('points',`${tx},${ty} ${tx-Math.cos(ang-.45)*s1},${ty-Math.sin(ang-.45)*s1} ${tx-Math.cos(ang+.45)*s1},${ty-Math.sin(ang+.45)*s1}`)
+    lead.g.setAttribute('class',t.el.classList.contains('motor')?'motor':t.el.classList.contains('need')?'need':'')
+  }
   $('camAng').textContent = '' + Math.round(THREE.MathUtils.radToDeg(Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z))) + '°';
   requestAnimationFrame(frame);
 }
