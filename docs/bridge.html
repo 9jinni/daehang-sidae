@@ -51,14 +51,14 @@ function statusLight(){
  ship.firstElementChild.textContent=n?'⚠ 수리 '+n:'수리 연습'
 }
 onpageshow=onstorage=statusLight;statusLight()
-// ── 조종(비행기식): Shift 누르는 동안 가속(떼면 감속) · A 상승 · S 하강 · Q/E 또는 ←/→ 선회 · ↑/↓ 상승/하강 ──
+// ── 조종(비행기식): W 상승 · S 하강 · A/D 선회 · Q 속도 올리기 · E 속도 내리기 · Space 광선 (방향키도 상승·하강·선회) ──
 const ctx=document.querySelector('canvas').getContext('2d')
 ctx.clip(new Path2D("M0 0H66L460 149L590 470L516 560L0 639Z M476 0H1115L925 530H672Z M1202 0H1600V639L1080 560L1006 470L1140 149Z"))
 const CX=800,CY=262,FOCAL=520,SPREAD=3.2
-const KEYS={shift:'fwd',a:'climb',arrowup:'climb',s:'dive',arrowdown:'dive',q:'left',arrowleft:'left',e:'right',arrowright:'right'}
-const held={fwd:false,back:false,climb:false,dive:false,left:false,right:false}
-const ship={speed:.06,turn:0,roll:0,pitch:0}          // speed: 1 = 최대 추진, 음수 = 후진
-const MAX_FWD=1,MAX_BACK=-.3,CRUISE=.06
+const KEYS={w:'climb',arrowup:'climb',s:'dive',arrowdown:'dive',a:'left',arrowleft:'left',d:'right',arrowright:'right',q:'faster',e:'slower',' ':'fire'}
+const held={climb:false,dive:false,left:false,right:false,faster:false,slower:false,fire:false}
+const ship={speed:.06,turn:0,roll:0,pitch:0,hull:100,heat:0,overheat:false,score:0,shake:0,cool:0,down:0}
+const MAX_FWD=1
 function setKey(e,down){
  const k=KEYS[e.key?.toLowerCase()]
  if(!k||!map.hidden)return
@@ -101,47 +101,124 @@ const pano=document.createElement('canvas');pano.width=PANO_W;pano.height=PANO_H
 }
 let heading=0                    // 누적 선회 각도(파노라마 위치)
 let elevation=0                  // 누적 상승/하강 각도(파노라마 위아래 위치)
-const hud=document.createElement('div')
-hud.style.cssText='position:absolute;left:50%;top:18.6%;transform:translateX(-50%);font:bold 1.15cqw monospace;letter-spacing:.12em;color:#a4faff;text-shadow:0 0 8px #29cff4;white-space:nowrap;pointer-events:none;text-align:center'
-document.querySelector('main').insertBefore(hud,map)
+const mainEl=document.querySelector('main')
+
+// ── 소행성(광선으로 맞히는 목표) ──
+function newRock(z){
+ const r=.03+Math.random()*.06
+ return{x:(Math.random()*2-1)*SPREAD*.2,y:(Math.random()*2-1)*SPREAD*.09+.08,z:z??.35+Math.random()*.65,r,
+  rot:Math.random()*7,spin:(Math.random()-.5)*1.2,hp:r>.075?3:r>.05?2:1,flash:0,
+  shape:Array.from({length:11},()=>.72+Math.random()*.38),
+  tone:['#6d5a4c','#5d5f66','#74604a','#4e5560'][Math.floor(Math.random()*4)]}
+}
+const rocks=Array.from({length:9},()=>newRock())
+const sparks=[], beams=[]
+function rockScreen(a){return{sx:CX+a.x/a.z*FOCAL,sy:CY+a.y/a.z*FOCAL,R:a.r/a.z*FOCAL}}
+function boom(x,y,R,tone){
+ for(let i=0;i<26+R/3;i++){const ang=Math.random()*7,v=60+Math.random()*260
+  sparks.push({x,y,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,life:.5+Math.random()*.6,max:1.1,c:i%3?tone:'#ffd27a',s:1+Math.random()*R*.08})}
+ sparks.push({ring:true,x,y,R:R*.6,life:.35,max:.35})
+}
+
+// ── 조종석 HUD (우리 게임 디자인: 청록 유리 표시 + 레이나 무전) ──
+const hudCss=document.createElement('style')
+hudCss.textContent=`
+.hud{position:absolute;pointer-events:none;color:#a4faff;text-shadow:0 0 6px #29cff4;font-family:monospace}
+#hull{left:50%;top:19.3%;transform:translateX(-50%);width:30cqw;text-align:center;font:bold .9cqw monospace;letter-spacing:.2em}
+#hull .bar{display:flex;gap:.25cqw;margin-top:.25cqw;padding:.2cqw;border:1px solid #6fefff88;background:#02121e99;clip-path:polygon(2% 0,98% 0,100% 100%,0 100%)}
+#hull .bar i{flex:1;height:.75cqw;background:linear-gradient(#bffcff,#2fc6e6);box-shadow:0 0 6px #29cff4}
+#hull .bar i.off{background:#0b2a37;box-shadow:none}
+#hull.low .bar i{background:linear-gradient(#ffc4b6,#e6452f);box-shadow:0 0 6px #ff3b1f}
+#keys{left:50%;top:25.2%;transform:translateX(-50%);font-size:.72cqw;opacity:.55;white-space:nowrap}
+#sub{left:50%;top:29.5%;transform:translateX(-50%);width:max-content;max-width:33cqw;font:bold 1.05cqw sans-serif;color:#eaffff;background:#010a12c4;padding:.35cqw .9cqw;border-left:3px solid #ffc860;opacity:0;transition:opacity .25s;text-align:center}
+#sub.on,#comm.on{opacity:1}
+#sub b{color:#ffc860}
+#comm{right:22.5%;top:20.5%;width:12.5cqw;display:flex;gap:.5cqw;align-items:stretch;padding:.35cqw;border:1px solid #6fefffaa;background:#021422cc;opacity:0;transition:opacity .3s;clip-path:polygon(0 0,92% 0,100% 14%,100% 100%,8% 100%,0 86%)}
+#comm .face{flex:none;width:6.2cqw;height:6.8cqw;background:#0a1d2a url(reina-base.png) 50% 4%/180% auto no-repeat;border:1px solid #6fefff66;position:relative;overflow:hidden}
+#comm .face:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(#0000 0 2px,#29cff422 2px 3px);animation:scan 3s linear infinite}
+@keyframes scan{to{background-position:0 60px}}
+#comm .side{display:flex;flex-direction:column;justify-content:space-between;font-size:.72cqw;letter-spacing:.1em}
+#comm .wave{display:flex;align-items:flex-end;gap:2px;height:2.6cqw}
+#comm .wave i{width:.32cqw;background:#7ff6ff;animation:wv .5s ease-in-out infinite alternate}
+@keyframes wv{from{height:15%}to{height:100%}}
+#thrust{left:23.5%;top:42%;width:8.5cqw;text-align:center;font-size:.8cqw}
+#thrust .ring{width:6.4cqw;height:6.4cqw;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#7ff6ff calc(var(--p)*1%),#0d3342 0);-webkit-mask:radial-gradient(circle,#0000 58%,#000 60%);mask:radial-gradient(circle,#0000 58%,#000 60%)}
+#thrust b{display:block;margin-top:-4.6cqw;font-size:1.3cqw}
+#thrust small{display:block;margin-top:2.4cqw;opacity:.8}
+#weapon{right:23%;top:43%;width:10cqw;font-size:.8cqw;letter-spacing:.1em}
+#weapon .heat{height:.7cqw;margin:.3cqw 0;border:1px solid #6fefff88;background:#02121e99}
+#weapon .heat i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7ff6ff,#ffd25e,#ff4a2a)}
+#weapon.hot{color:#ff8a6a;animation:blink .25s infinite alternate}
+@keyframes blink{to{opacity:.4}}
+#weapon b{font-size:1.6cqw;color:#eaffff}
+#dmg{inset:0;background:radial-gradient(ellipse,#0000 55%,#ff1e0a88);opacity:0;transition:opacity .4s}`
+document.head.append(hudCss)
+mainEl.insertAdjacentHTML('beforeend',`
+<div class="hud" id="dmg"></div>
+<div class="hud" id="hull">선체 내구도<div class="bar">${'<i></i>'.repeat(10)}</div></div>
+<div class="hud" id="keys">W/S 상승·하강 · A/D 선회 · Q/E 속도 · SPACE 광선</div>
+<div class="hud" id="sub"></div>
+<div class="hud" id="comm"><div class="face"></div><div class="side"><span>REINA<br>· 무전</span><div class="wave">${[1,2,3,4,5,6].map(n=>`<i style="animation-delay:-${n*.13}s"></i>`).join('')}</div></div></div>
+<div class="hud" id="thrust"><div class="ring"></div><b>0</b><small>추진 %</small><small style="margin-top:.2cqw" id="alt">고도 0</small></div>
+<div class="hud" id="weapon">광선포<div class="heat"><i></i></div><span id="wstate">발사 가능</span><br>파괴 <b id="score">0</b></div>`)
+mainEl.append(map)   // 지도는 HUD 위에
+const $h=id=>document.getElementById(id)
+const hullBars=[...document.querySelectorAll('#hull .bar i')]
+let subTimer
+function say(text,sec=4){
+ $h('sub').innerHTML='<b>레이나:</b> (무전) '+text
+ $h('sub').classList.add('on');$h('comm').classList.add('on')
+ clearTimeout(subTimer)
+ subTimer=setTimeout(()=>{$h('sub').classList.remove('on');$h('comm').classList.remove('on')},sec*1000)
+}
+setTimeout(()=>say('함장님, 전방에 소행성 지대예요. 조준점에 맞추고 스페이스로 쏘세요!',5),900)
+const lines={hit:['명중! 좋아요.','한 개 더 부쉈어요!','깔끔하네요, 함장님.'],
+ crash:['충돌! 선체가 긁혔어요.','으앗, 큰 거 맞았어요!','조심하세요, 내구도가 떨어지고 있어요.'],
+ hot:'광선포 과열! 잠깐 식혀야 해요.'}
+const pick=a=>a[Math.floor(Math.random()*a.length)]
+let hitCount=0
+
 let last=performance.now()
 function fly(now){
  requestAnimationFrame(fly)
  const dt=Math.min(.05,(now-last)/1000);last=now
  if(!map.hidden)return
- // 추진: 누르는 동안 가속, 떼면 순항 속도로 천천히 돌아감
- if(held.fwd)ship.speed=Math.min(MAX_FWD,ship.speed+.55*dt)
- else if(held.back)ship.speed=Math.max(MAX_BACK,ship.speed-.7*dt)
- else ship.speed+=(CRUISE-ship.speed)*Math.min(1,.8*dt)   // Shift를 떼면 순항 속도까지 줄어듦
+ // 속도: Q 누르는 동안 올리고, E 누르는 동안 내림. 손을 떼면 그 속도 유지
+ if(held.faster)ship.speed=Math.min(MAX_FWD,ship.speed+.5*dt)
+ if(held.slower)ship.speed=Math.max(0,ship.speed-.6*dt)
  // 선회: 부드럽게 붙고 풀림, 몸체는 도는 쪽으로 살짝 기욺(롤)
  const want=(held.right?1:0)-(held.left?1:0)
  ship.turn+=(want-ship.turn)*Math.min(1,4*dt)
  ship.roll+=(ship.turn*.09-ship.roll)*Math.min(1,3*dt)
- // 상승/하강: A(↑)는 기수를 들어 올라가고 S(↓)는 기수를 숙여 내려감
+ // 상승/하강: W는 기수를 들어 올라가고 S는 기수를 숙여 내려감
  const wantPitch=(held.climb?1:0)-(held.dive?1:0)
  ship.pitch+=(wantPitch-ship.pitch)*Math.min(1,4*dt)
  const move=ship.speed*1.6*dt, yaw=ship.turn*.9*dt, pitchRate=ship.pitch*.7*dt
  heading+=yaw;elevation+=pitchRate
+ // 흔들림(충돌)
+ ship.shake=Math.max(0,ship.shake-dt)
+ const sh=ship.shake*14
+ mainEl.style.transform=sh?`translate(${(Math.random()-.5)*sh}px,${(Math.random()-.5)*sh}px)`:''
  ctx.clearRect(0,0,1600,900)
  ctx.save()
  ctx.translate(CX,CY);ctx.rotate(-ship.roll);ctx.translate(-CX,-CY)
- // 원경: 선회하면 옆으로 흐르고, 빠를수록 살짝 당겨 보임
+ // 원경: 선회하면 옆으로, 상승하면 아래로 흐르고, 빠를수록 살짝 당겨 보임
  const zoom=1+Math.max(0,ship.speed)*.06
  const off=((heading*FOCAL*SPREAD*.35)%PANO_W+PANO_W)%PANO_W
  ctx.save()
  ctx.translate(CX,CY);ctx.scale(zoom,zoom);ctx.translate(-CX,-CY)
- const voff=((elevation*FOCAL*SPREAD*.35)%PANO_H+PANO_H)%PANO_H   // 올라가면 원경이 아래로 흐름
+ const voff=((elevation*FOCAL*SPREAD*.35)%PANO_H+PANO_H)%PANO_H
  for(const base of [-off,-off+PANO_W])for(const vb of [voff-PANO_H,voff])ctx.drawImage(pano,base-800,vb)
  ctx.restore()
  ctx.strokeStyle=ctx.fillStyle='#e2f8ff'
  const streak=Math.abs(ship.speed)>.25
  for(const s of stars){
   s.z-=move
-  s.x-=yaw*s.z*SPREAD          // 선회하면 모든 별이 같은 각도로 옆으로 흐름
-  s.y+=pitchRate*s.z*SPREAD     // 상승하면 별이 아래로 흐름
+  s.x-=yaw*s.z*SPREAD
+  s.y+=pitchRate*s.z*SPREAD
   if(Math.abs(s.y)>SPREAD*.75){s.y=-Math.sign(s.y)*SPREAD*(.7+Math.random()*.05);s.px=null;continue}
   if(s.z<.02||s.z>1||Math.abs(s.x)>SPREAD*1.2){
-   Object.assign(s,newStar(ship.speed>=0?1:.03+Math.random()*.1))
+   Object.assign(s,newStar(1))
    if(Math.abs(s.x)>SPREAD*1.2)s.x=-Math.sign(yaw||1)*SPREAD*(.9+Math.random()*.2)
    continue
   }
@@ -156,19 +233,103 @@ function fly(now){
   }
   s.px=sx;s.py=sy
  }
- ctx.restore()
- // 앞 유리 조준 표시(그림에 있던 것을 우주 위에 다시 그림), 선회하면 반대쪽으로 살짝 밀림
+ ctx.globalAlpha=1
+ // 소행성: 멀리서 점점 다가옴(가까운 것을 나중에 그림)
  const rx=CX-ship.turn*18, ry=CY+22+ship.pitch*14
- ctx.save();ctx.strokeStyle='#6fefff';ctx.shadowColor='#29cff4';ctx.shadowBlur=10;ctx.globalAlpha=.75;ctx.lineWidth=2.5
- ctx.beginPath();ctx.arc(rx,ry,40,0,7);ctx.stroke()
- ctx.beginPath();ctx.arc(rx,ry,8,0,7);ctx.stroke()
- for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){ctx.beginPath();ctx.moveTo(rx+Math.cos(a)*26,ry+Math.sin(a)*26);ctx.lineTo(rx+Math.cos(a)*54,ry+Math.sin(a)*54);ctx.stroke()}
+ let aimed=null
+ rocks.sort((a,b)=>b.z-a.z)
+ for(const a of rocks){
+  a.z-=move+.03*dt
+  a.x-=yaw*a.z*SPREAD
+  a.y+=pitchRate*a.z*SPREAD
+  a.rot+=a.spin*dt
+  a.flash=Math.max(0,a.flash-dt)
+  if(Math.abs(a.x)>SPREAD*1.3||Math.abs(a.y)>SPREAD*.8){Object.assign(a,newRock(1));continue}
+  const {sx,sy,R}=rockScreen(a)
+  if(a.z<.09){   // 코앞까지 옴: 조준 근처면 충돌
+   if(Math.abs(sx-CX)<R*.8&&Math.abs(sy-CY-40)<R*.8&&!ship.down){
+    ship.hull=Math.max(0,ship.hull-Math.round(6+a.r*90));ship.shake=.55
+    $h('dmg').style.opacity=1;setTimeout(()=>$h('dmg').style.opacity=0,350)
+    say(pick(lines.crash),3)
+   }
+   Object.assign(a,newRock(1));continue
+  }
+  ctx.save()
+  ctx.globalAlpha=Math.min(1,(1-a.z)*2.2)
+  ctx.translate(sx,sy);ctx.rotate(a.rot)
+  ctx.beginPath()
+  a.shape.forEach((k,i)=>{const t=i/a.shape.length*Math.PI*2;ctx[i?'lineTo':'moveTo'](Math.cos(t)*R*k,Math.sin(t)*R*k)})
+  ctx.closePath()
+  const g=ctx.createRadialGradient(-R*.35,-R*.35,R*.1,0,0,R*1.1)
+  g.addColorStop(0,a.flash?'#ffffff':'#b8a690');g.addColorStop(.45,a.flash?'#ffe3a0':a.tone);g.addColorStop(1,'#120f12')
+  ctx.fillStyle=g;ctx.fill()
+  ctx.strokeStyle='#7fd9ff55';ctx.lineWidth=Math.max(1,R*.05);ctx.stroke()
+  ctx.restore()
+  if(Math.hypot(sx-rx,sy-ry)<R+14&&(!aimed||a.z<aimed.z))aimed=a
+ }
+ // 광선 발사: Space 누르는 동안 연사, 쏠수록 과열
+ ship.cool=Math.max(0,ship.cool-dt)
+ ship.heat=Math.max(0,ship.heat-(ship.overheat?28:38)*dt)
+ if(ship.overheat&&ship.heat<25){ship.overheat=false}
+ if(held.fire&&!ship.cool&&!ship.overheat){
+  ship.cool=.12;ship.heat+=7
+  if(ship.heat>=100){ship.heat=100;ship.overheat=true;say(lines.hot,2.5)}
+  let tx=rx,ty=ry
+  if(aimed){
+   const p=rockScreen(aimed);tx=p.sx;ty=p.sy
+   aimed.hp--;aimed.flash=.08
+   for(let i=0;i<5;i++)sparks.push({x:tx,y:ty,vx:(Math.random()-.5)*160,vy:(Math.random()-.5)*160,life:.25,max:.25,c:'#bff8ff',s:2})
+   if(aimed.hp<=0){
+    boom(p.sx,p.sy,p.R,aimed.tone)
+    ship.score+=Math.round(aimed.r*300);hitCount++
+    if(hitCount%3===1)say(pick(lines.hit),2.2)
+    Object.assign(aimed,newRock(1))
+   }
+  }
+  beams.push({tx,ty,life:.09,side:beams.length%2})
+ }
+ for(let i=beams.length-1;i>=0;i--){
+  const b=beams[i];b.life-=dt;if(b.life<=0){beams.splice(i,1);continue}
+  const gx=b.side?905:695,gy=528
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=b.life/.09
+  for(const [w,c] of [[16,'#1fb8ff55'],[7,'#7ff6ffcc'],[2.5,'#ffffff']]){
+   ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(b.tx,b.ty);ctx.stroke()}
+  ctx.fillStyle='#bff8ff';ctx.beginPath();ctx.arc(gx,gy,14,0,7);ctx.fill()
+  ctx.restore()
+ }
+ // 파편·폭발
+ ctx.save();ctx.globalCompositeOperation='lighter'
+ for(let i=sparks.length-1;i>=0;i--){
+  const p=sparks[i];p.life-=dt;if(p.life<=0){sparks.splice(i,1);continue}
+  ctx.globalAlpha=Math.min(1,p.life/p.max*1.5)
+  if(p.ring){ctx.strokeStyle='#ffdca0';ctx.lineWidth=4;ctx.beginPath();ctx.arc(p.x,p.y,p.R*(1+(1-p.life/p.max)*2),0,7);ctx.stroke();continue}
+  p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.97;p.vy*=.97
+  ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.s,p.s)
+ }
+ ctx.restore()
+ ctx.restore()
+ // 조준점: 목표가 겹치면 주황으로 바뀜
+ const lock=!!aimed
+ ctx.save();ctx.strokeStyle=lock?'#ffb057':'#6fefff';ctx.shadowColor=lock?'#ff7a1f':'#29cff4';ctx.shadowBlur=10;ctx.globalAlpha=.85;ctx.lineWidth=2.5
+ ctx.beginPath();ctx.arc(rx,ry,lock?30:40,0,7);ctx.stroke()
+ ctx.beginPath();ctx.arc(rx,ry,4,0,7);ctx.stroke()
+ for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){ctx.beginPath();ctx.moveTo(rx+Math.cos(a)*18,ry+Math.sin(a)*18);ctx.lineTo(rx+Math.cos(a)*(lock?40:54),ry+Math.sin(a)*(lock?40:54));ctx.stroke()}
  for(const side of [-1,1]){ctx.beginPath();ctx.arc(rx,ry,130,side>0?-.45:Math.PI-.45,side>0?.45:Math.PI+.45);ctx.stroke()}
  ctx.restore()
+ // 선체가 다 닳으면 응급 복구
+ if(ship.hull<=0&&!ship.down){ship.down=1;say('선체 위험! 수리팀이 응급 복구 중이에요…',3);setTimeout(()=>{ship.hull=100;ship.down=0},3000)}
+ // HUD 갱신
  const pct=Math.round(ship.speed*100)
- const turnTxt=(ship.turn<-.15?'◀ 좌선회 ':ship.turn>.15?'우선회 ▶ ':'')+(ship.pitch>.15?'▲ 상승':ship.pitch<-.15?'▼ 하강':'')
- const alt=Math.round(elevation*1000)
- hud.innerHTML=(pct<0?'후진 '+(-pct):'추진 '+pct)+'%　고도 '+alt+'　'+turnTxt+'<br><small style="opacity:.6;font-size:.75em">Shift 가속 · A 상승 · S 하강 · Q/E 선회</small>'
+ $h('thrust').firstElementChild.style.setProperty('--p',pct)
+ $h('thrust').querySelector('b').textContent=pct
+ $h('alt').textContent='고도 '+Math.round(elevation*1000)+(ship.pitch>.15?' ▲':ship.pitch<-.15?' ▼':'')
+ const segs=Math.ceil(ship.hull/10)
+ hullBars.forEach((b,i)=>b.classList.toggle('off',i>=segs))
+ $h('hull').classList.toggle('low',ship.hull<=30)
+ $h('weapon').querySelector('.heat i').style.width=ship.heat+'%'
+ $h('weapon').classList.toggle('hot',ship.overheat)
+ $h('wstate').textContent=ship.overheat?'과열! 냉각 중':lock?'목표 포착':'발사 가능'
+ $h('score').textContent=ship.score
 }
 requestAnimationFrame(fly)
 </script></html>
