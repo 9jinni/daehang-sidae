@@ -246,9 +246,11 @@ const rocks=Array.from({length:5},()=>newRock())   // 중경·근경은 드문�
 const SIG_KINDS=[['shard','#6ff6ff','PLANET SHARD'],['isle','#ffcf6a','SPACE ISLE'],['wreck','#c493ff','OLD WRECK']]
 let signal=null,sigNext=performance.now()/1000+(new URLSearchParams(location.search).has('signal')?3:22)
 function spawnSignal(){
- const [kind,col,name]=SIG_KINDS[Math.floor(Math.random()*3)]
- const yaw=(Math.random()-.5)*1.6,pit=(Math.random()-.5)*.5
- signal={kind,col,name,x:Math.sin(yaw)*Math.cos(pit),y:Math.sin(pit),z:Math.cos(yaw)*Math.cos(pit),D:38+Math.random()*14,t:55,max:55,done:false}
+ // 채집 연습 중(성공 2번 전)에는 쉬운 행성 조각이 앞쪽 가까이, 시간 넉넉히
+ const practice=(+localStorage.captureLevel||0)<2
+ const [kind,col,name]=SIG_KINDS[practice?0:Math.floor(Math.random()*3)]
+ const yaw=(Math.random()-.5)*(practice?.5:1.6),pit=(Math.random()-.5)*(practice?.2:.5),T=practice?85:55
+ signal={kind,col,name,x:Math.sin(yaw)*Math.cos(pit),y:Math.sin(pit),z:Math.cos(yaw)*Math.cos(pit),D:practice?22+Math.random()*4:38+Math.random()*14,t:T,max:T,done:false}
  say('Captain! A glowing signal! Fly to it before it fades!',4,3)
 }
 function drawSignal(dt){
