@@ -1,0 +1,65 @@
+<!doctype html><html lang="ko"><meta charset=utf-8><title>함교</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#02070d;color:#cefbff;font:1.65cqw monospace;overflow:hidden}
+main{position:absolute;inset:0;margin:auto;width:min(100vw,177.778vh);aspect-ratio:16/9;background:url(bridge.png) center/100% 100%;container-type:inline-size}
+canvas,section,svg{position:absolute;inset:0;width:100%;height:100%}
+a,button{position:absolute;cursor:pointer;color:#a4faff;text-decoration:none;background:none;border:none;font:bold 1.5cqw monospace;letter-spacing:.09em;display:grid;place-items:end center;padding:0}
+a:hover,button:hover,:focus-visible{filter:brightness(1.5);outline:1px solid #7cffff99;border-radius:12px}
+span{background:#021524e8;border-bottom:2px solid currentColor;padding:.22em .75em;text-shadow:0 0 8px;box-shadow:0 0 14px #29cff43d}
+#chart{left:42%;top:69%;width:16%;height:29%;background:radial-gradient(ellipse,#67eaff55,transparent 65%)}
+#cargo,#ship{top:78%;width:19%;height:21%}#cargo{left:5%}#ship{right:5%}
+#ship.alert{color:#ff786a;background:radial-gradient(ellipse,#ff1b10a8,transparent 70%);animation:alarm 1s infinite alternate}
+#ship.alert:before{content:'';position:absolute;top:30%;width:1.3cqw;height:1.3cqw;border-radius:100%;background:#fff;box-shadow:0 0 6px 4px red,0 0 28px 14px red}
+@keyframes alarm{to{filter:brightness(1.8)}}
+section{background:radial-gradient(ellipse at 43% 55%,#123854da,#020d1bf7 80%);border:1px solid #70e4ff80}
+h2{margin:3%;font:2.3cqw monospace;letter-spacing:.1em}
+#close{top:3%;right:2%;padding:1em}
+text{fill:#cefbff;font:18px monospace;letter-spacing:2px}
+</style>
+<main><canvas width="1600" height="900"></canvas>
+<a id="cargo" href="salvage-board.html"><span>자원 회수</span></a>
+<button id="chart"><span>전체 맵</span></button>
+<a id="ship" href="repair-board.html"><span></span></a>
+<section hidden>
+<h2>항성 지도　/　SOL</h2>
+<svg viewBox="0 0 1000 562">
+<defs><pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" stroke="#78dcff" opacity=".14" fill="none"/></pattern>
+<radialGradient id="sun"><stop stop-color="#fff"/><stop offset=".3" stop-color="#ffbb50"/><stop offset="1" stop-color="#ff8100" stop-opacity="0"/></radialGradient></defs>
+<rect width="100%" height="100%" fill="url(#grid)"/>
+<g fill="none" stroke="#79c9ee" opacity=".4" transform="translate(475 300) rotate(-10)">
+<ellipse rx="98" ry="51"/><ellipse rx="171" ry="89"/><ellipse rx="245" ry="128"/><ellipse rx="326" ry="168"/><ellipse rx="460" ry="204"/></g>
+<circle cx="475" cy="300" r="61" fill="url(#sun)"/><text x="456" y="360">SOL</text>
+<circle cx="379" cy="317" r="6" fill="#ccc"/><text x="280" y="324">MERCURY</text>
+<circle cx="460" cy="212" r="9" fill="#f9c97a"/><text x="480" y="218">VENUS</text>
+<circle cx="716" cy="258" r="14" fill="#4de2ff"/><circle cx="716" cy="258" r="25" stroke="#75ffff" fill="none"/><text x="660" y="211">EARTH · 현재 위치</text>
+<circle cx="504" cy="465" r="10" fill="#ff7954"/><text x="524" y="472">MARS</text>
+<circle cx="71" cy="271" r="23" fill="#e6b188"/><text x="52" y="319">JUPITER</text>
+</svg><button id="close">✕　함교</button></section></main>
+<script>
+const map=document.querySelector('section'), openMap=document.querySelector('#chart'), closeMap=document.querySelector('#close')
+openMap.onclick=()=>{map.hidden=false;closeMap.focus()}
+closeMap.onclick=()=>{map.hidden=true;openMap.focus()}
+onkeydown=e=>{if(e.key==='Escape'&&!map.hidden)closeMap.click()}
+function statusLight(){
+ const n=JSON.parse(localStorage.voyage1||'{}').faults?.length||0
+ const ship=document.querySelector('#ship')
+ ship.classList.toggle('alert',n>0)
+ ship.firstElementChild.textContent=n?'⚠ 수리 '+n:'수리 연습'
+}
+onpageshow=onstorage=statusLight;statusLight()
+const ctx=document.querySelector('canvas').getContext('2d')
+ctx.clip(new Path2D("M0 0H66L460 149L590 470L516 560L0 639Z M476 0H1115L925 530H672Z M1202 0H1600V639L1080 560L1006 470L1140 149Z"))
+const stars=Array.from({length:540},()=>[Math.random()*1800,Math.random()*740,Math.random()**3])
+function fly(ms){
+ requestAnimationFrame(fly)
+ if(!map.hidden)return
+ ctx.clearRect(0,0,1600,900)
+ ctx.fillStyle='#e2f8ff'
+ for(const [x,y,d] of stars){
+ let p=(x+ms*(.003+.033*d))%1800-100
+ ctx.globalAlpha=.23+.58*d+.14*Math.sin(x+ms*.002)
+ ctx.beginPath();ctx.arc(p,y,.5+1.25*d,0,7);ctx.fill()
+ }
+}
+requestAnimationFrame(fly)
+</script></html>

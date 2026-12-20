@@ -1,0 +1,79 @@
+@media (orientation:landscape) and (max-height:600px){
+:root{--rail:clamp(166px,25vw,310px);--field:calc(100vw - var(--rail));--pad:clamp(4px,1.7dvh,10px);--rw:calc(var(--rail) - 2 * var(--pad));--type:clamp(11px,3.2dvh,15px)}
+body,#lab{background:linear-gradient(to right,#061324 var(--field),#348293 var(--field),#0b1c30 calc(var(--field) + 2px));overflow:hidden}
+main{width:100vw;height:100dvh}
+#plant{width:var(--field);height:100dvh}
+header,main aside,main #radio,main nav,#lab :is(#battery,#guide,#return,#nextBox),#deck,#lvbar,#bill,#cams,#speeds,#speeds.two{left:auto;right:var(--pad);width:var(--rw);transform:none;margin:0;box-sizing:border-box}
+header, #deck,#battery{top:var(--pad);font:bold var(--type) monospace;color:#98ffeb;background:#112e42;border:1px solid #26556c;border-radius:6px}
+header{height:10%;text-align:center}header #health{display:inline;font-size:11px}
+main aside{top:13%;height:15%;padding:2px}#stock{display:flex;flex-wrap:wrap;max-height:13dvh;gap:2px}#stock .line{min-width:23%;font-size:0;flex:1}#stock svg{height:5.6dvh;width:21px}
+main #radio{top:29%;height:20%}
+main nav{bottom:var(--pad);height:49%;gap:3px}
+main nav button,#lab button,#deck .cb,#cams .cb,#lvbar .cb{border-radius:6px;font:bold var(--type) Arial,sans-serif;min-height:0;padding:1px 3px}
+main nav button{height:0;flex:1 1 0!important}
+#lab #reactor{width:var(--field);height:100dvh}
+#lab #battery{position:absolute;display:grid;grid-template-columns:1fr auto;gap:6px;height:23%;padding:7px;font-size:var(--type)}
+#battery span{grid-column:1/-1;grid-row:2}#gain{grid-row:1;grid-column:2}#stored{grid-column:1/-1}
+#lab #guide{position:absolute;top:28%;height:32%;background:#10253d;border:1px solid #28516b;border-radius:7px;padding:8px;line-height:1.55;font:bold var(--type)/1.55 system-ui;word-break:keep-all;overflow:auto}
+#lab #return,#lab #nextBox{position:absolute;top:auto;bottom:var(--pad);height:15%;white-space:normal}#lab #nextBox{bottom:19%;height:18%}
+#view{top:0;left:0;right:var(--rail);bottom:23dvh}
+#tray{right:var(--rail);height:23dvh;overflow-x:auto}
+#tray .card{height:21dvh;flex-basis:clamp(68px,10vw,97px);padding:2px}
+#tray .card :is(svg,img){height:10dvh}
+#deck,#lvbar,#cams,#bill,#speeds,#speeds.two{position:fixed;gap:3px;justify-content:center;align-items:stretch}
+#deck{height:10%;padding:2px}#deck .cb,#lvbar .cb,#cams .cb{flex:1;display:grid;place-items:center;font-size:clamp(10px,1.52vw,14px)}
+#deck #record,#lvbar small,#lvbar b,#cams small,.breakdown #deck #mode3,.breakdown #cams #ans{display:none}
+#lvbar,#bill{top:13%;height:10%;padding:2px}#lvbar input{width:28%;height:100%;font-size:12px}
+#bill{font: bold 11px/1.4 monospace;white-space:normal;text-align:center}
+#speeds,#speeds.two{top:25%;height:40%;bottom:auto;flex-direction:column;font-size:clamp(13px,2vw,19px)}
+#speeds section,#speeds.two section{display:block;padding:3px}#speeds br{display:none}#speeds br+*{margin-left:4px}
+#speeds #readings,#speeds.two #readings{flex:1;padding:4px;gap:2px;min-width:0}
+#speeds b,#speeds small{font-size:clamp(9px,1.35vw,13px);letter-spacing:0}
+#speeds.two #readings strong{font-size:clamp(11px,1.65vw,16px);overflow-wrap:anywhere}
+#cams{top:auto;bottom:var(--pad);flex-direction:column;height:29%;padding:0}
+#cams .row{display:flex;gap:3px;flex:1}
+#msg{left:5px;top:4px;max-width:calc(var(--field) - 10px);transform:none;pointer-events:none;font-size:11px}
+#mission{top:34px;max-height:65dvh;overflow:auto}
+.tag.need,.tag.motor,.tag.cur,body.assembly .tag.cur{font-size:clamp(11px,3.2dvh,15px)}
+}
+@media(orientation:landscape) and (max-height:600px){
+#stock .line:not(:has(b)){font: bold 11px monospace;color:#afcde5}
+#stock{margin:0;align-content:start}
+#stock .line{min-height:5.7dvh}
+.breakdown #deck #record{display:flex;align-items:center;font:bold 10px monospace}
+.breakdown #bill{font-size:10px;line-height:1.25;overflow:auto}
+.breakdown #deck #info{flex:0 0 25px}
+}
+@media(orientation:portrait) and (max-width:900px){
+main{width:100%;--h:clamp(16px,min(13vw,(100dvh - 271px - 33vw)/(var(--rows,8) + 2.5)),68px)}
+#plant{padding:19% 4% 7%}
+#belts{gap:1.35%}
+#station{width:119%;left:-9.5%}
+main nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 4px}
+main nav button{font-size:13px;min-height:clamp(34px,5.2dvh,52px)}
+main aside{margin:4px 0;padding:4px}
+#stock{margin:0;max-height:8dvh}
+#lab:not([hidden]){height:100dvh;display:grid;grid-template-columns:1fr 28%;grid-template-rows:1fr auto auto auto;gap:5px;padding-bottom:6px}
+#lab #reactor{grid-column:1/-1;grid-row:1;height:100%;width:100%;min-height:0}
+#lab #battery{grid-row:2;grid-column:1/-1;height:34px}
+#lab #guide{grid-row:3;grid-column:1/-1;height:auto;min-height:40px;padding:4px 12px;justify-content:center;text-align:center}
+#lab #return,#lab #nextBox{position:static;transform:none;grid-row:4;width:auto;min-height:42px;font-size:12px;white-space:normal}
+#lab #return{grid-column:2}
+#lab #nextBox{grid-column:1}
+#lab:has(#nextBox[hidden]) #return{grid-column:1/-1}
+#view{top:84px;bottom:calc(96px + 11dvh)}
+#cams{top:auto;bottom:100px;width:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:4px;padding:0 4px}
+#cams .row{gap:4px}
+#cams .cb{flex:1;min-height:clamp(28px,4.6dvh,44px);font-size:13px}
+#tray{height:96px}
+#msg{top:76px;left:50%;transform:translateX(-50%);max-width:96%;font-size:11px;pointer-events:none}
+#deck,#lvbar{justify-content:center;left:0;right:0;transform:none;width:100%}
+#lvbar{top:39px}
+#bill{top:41px;right:auto;left:50%;transform:translateX(-50%);font-size:11px}
+#speeds,#speeds.two{width:98%;bottom:3px;font-size:clamp(14px,4.7vw,22px)}
+#speeds.two #readings{flex:1}
+#speeds.two section{display:none}
+#readings{padding:5px;gap:3px 6px}
+#speeds b,#speeds small{font-size:11px}
+#mission{top:100px;max-height:50dvh}
+}

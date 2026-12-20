@@ -1,0 +1,32 @@
+#radio{display:flex;align-items:center;background:linear-gradient(120deg,#11253e,#081425);border:1px solid #416589;border-radius:9px;margin:5px 0;gap:10px;padding:4px;box-shadow:inset 0 1px #97d9ff35;overflow:hidden}
+#portrait{position:relative;flex:none;width:76px;height:80px;background:#091622 url(reina-base.png) center top/cover no-repeat;border:1px solid #6bcddf;border-radius:6px;overflow:hidden}
+#portrait iframe{width:100%;height:100%;border:none;pointer-events:none;display:block;opacity:0}
+#portrait:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 14px #03204188;background:repeating-linear-gradient(transparent 0 3px,#0626410a 3px 4px);pointer-events:none}
+#radioText{flex:1;min-width:0}
+#radioText strong{display:flex;align-items:center;gap:7px;color:#8cf5eb;font:bold 11px monospace;letter-spacing:2px}
+#radioText strong:before{content:"";width:6px;height:6px;border-radius:50%;background:#66ffe4;box-shadow:0 0 7px #60ffe3}
+#radioText strong:after{content:"▂▄▆█";margin-left:auto;color:#ffb75a;font-size:9px}
+#radio #statusBar{position:static;width:auto;height:auto;min-height:0;text-align:left;justify-content:flex-start;padding:4px 0 0;line-height:1.42;font-size:12px;word-break:keep-all}
+#radioText{padding:5px}
+@media(orientation:landscape) and (min-height:601px) and (min-width:960px){
+main{width:min(78vw,120svh);position:relative;margin-right:19vw;--h:clamp(20px,min(3.4vw,43svh / var(--rows,8)),60px)}
+#radio{position:absolute;left:calc(100% + 1vw);top:54px;width:18vw;max-width:260px;flex-direction:column;padding:7px;gap:6px}
+#portrait{width:100%;height:auto;aspect-ratio:1/1.2}
+#radioText{width:100%}#radio #statusBar{font-size:14px;min-height:5em}
+}
+@media(orientation:portrait){
+main{--h:clamp(21px,min(11vw,(100dvh - 260px - 21vw) / (var(--rows,8) + 2.2)),55px)}
+#radio{margin:3px;gap:4px}#portrait{width:66px;height:70px}
+}
+@media(orientation:landscape) and (max-height:600px){
+#radio{position:absolute;right:1%;width:21%;top:30%;height:17%;margin:0;gap:3px;padding:1px}
+#portrait{height:100%;width:30%}#radioText{padding:0;max-height:100%;overflow:auto}#radioText strong{display:none}#radio #statusBar{font-size:10px;padding:0}
+}
+#sRank{position:absolute;inset:0;z-index:8;background:#020915c9;display:grid;place-items:center;cursor:pointer}
+#sRank[hidden]{display:none}
+#sArt{position:relative;width:min(100vw,141svh,1120px);height:min(76svh,62vw,630px);background:#071322 url(reina-s.png) center/cover;border-block:2px solid #ffde88;box-shadow:0 0 32px #ffb13066;animation:revealS .32s ease-out}
+#sArt div{position:absolute;inset:auto 0 0;padding:10% 6% 4%;background:linear-gradient(transparent,#030916ef);color:white;font:bold clamp(22px,4vmin,44px) system-ui;text-shadow:0 2px 8px #000}
+#sArt small{display:block;font:bold clamp(11px,1.8vmin,18px) monospace;letter-spacing:.2em;color:#ffd578;margin-bottom:.4em}
+#sArt b{position:absolute;bottom:7%;right:6%;font:italic 1000 min(15vmin,130px)/1 system-ui;color:#ffe298;text-shadow:0 0 20px #ff9000}
+@media(orientation:portrait){#sArt{height:min(112vw,68svh);background-position:49% center}#sArt div{padding-bottom:8%}}
+@keyframes revealS{from{clip-path:inset(45% 0);filter:brightness(2)}to{clip-path:inset(0);filter:brightness(1)}}
