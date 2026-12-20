@@ -380,15 +380,27 @@ body.labOn #radio #portrait{flex:1 1 auto!important;width:100%!important;height:
 body.labOn #radio #radioText{position:static!important;flex:0 0 auto;min-height:30%;max-height:none!important;background:none!important;padding:4px 6px!important;display:flex;flex-direction:column;justify-content:center}
 body.labOn #radio #radioText strong{display:flex!important}
 body.labOn #radio #statusBar{font-size:clamp(10px,3dvh,13px)!important;line-height:1.35;color:#fff0cf!important}
-@media(orientation:landscape) and (max-height:600px){
- #lab #battery{height:17%!important;padding:4px 8px!important;gap:2px 6px!important;font-size:11px!important;align-content:center}
+body.labOn{--rail:clamp(166px,25vw,420px);--field:calc(100vw - var(--rail));--pad:clamp(4px,1.7dvh,12px);--rw:calc(var(--rail) - 2 * var(--pad))}
+@media(orientation:landscape){
+ #lab{background:linear-gradient(to right,#061324 var(--field),#348293 var(--field),#0b1c30 calc(var(--field) + 2px))!important}
+ #lab #reactor{position:absolute;left:0;top:0;width:var(--field)!important;height:100dvh!important}
+ #lab #reactor.idle{pointer-events:none;opacity:.5;filter:saturate(.6)}
+ #lab #battery{position:absolute!important;left:auto!important;right:var(--pad)!important;top:var(--pad)!important;width:var(--rw)!important;display:grid!important;grid-template-columns:1fr auto;align-items:center;font:700 clamp(11px,2.6dvh,20px) monospace!important;box-sizing:border-box}
+ #lab #battery span{grid-column:1/-1;grid-row:2;display:block;background:#0a2235;border:1px solid #6fefff33}#lab #battery span i{display:block;height:100%}
+ #lab #gain{grid-row:1;grid-column:2}#lab #stored{grid-column:1/-1}
+ #lab #return,#sellAll{position:absolute!important;left:auto!important;right:var(--pad)!important;width:var(--rw)!important;top:auto!important;transform:none!important;margin:0!important;box-sizing:border-box}
+ .qb b{font-size:clamp(12px,2.9dvh,22px)!important}.qb small{font-size:clamp(10px,2.4dvh,18px)!important}.qb .rock{width:2.4em;height:2.4em}
+ #sellAll,#lab #return{font-size:clamp(11px,2.8dvh,20px)!important}
+ #lab #guide{position:absolute!important;font-size:clamp(11px,2.6dvh,18px)!important}
+ #lab #nextBox{position:absolute!important;font-size:clamp(13px,3.2dvh,22px)!important}
+ #lab #battery{height:17%!important;padding:4px 8px!important;gap:2px 6px!important;align-content:center}
  #lab #battery span{height:6px}
  #queue{left:auto;right:var(--pad);width:var(--rw);top:calc(17% + 2 * var(--pad));bottom:calc(30% + var(--pad))}
  .qb{flex:0 0 calc(25% - 3px)}
- #sellAll{right:var(--pad);width:var(--rw);bottom:calc(15% + 2 * var(--pad));height:14%;font-size:11px}
- #lab #return{height:14%!important;bottom:var(--pad)!important;font-size:12px!important}
- #lab #guide{left:var(--pad)!important;right:auto!important;top:auto!important;bottom:var(--pad)!important;width:auto!important;max-width:calc(var(--field) - 3 * var(--pad));height:auto!important;padding:3px 10px!important;background:#03111dcc!important;border:1px solid #6fefff44!important;border-radius:4px!important;font:700 11px/1.3 monospace!important;pointer-events:none}
- #lab #nextBox{left:calc(var(--field) / 2)!important;right:auto!important;bottom:16%!important;top:auto!important;width:auto!important;height:auto!important;transform:translateX(-50%)!important;padding:8px 18px!important;font-size:13px!important;white-space:nowrap!important}
+ #sellAll{right:var(--pad);width:var(--rw);bottom:calc(15% + 2 * var(--pad));height:14%}
+ #lab #return{height:14%!important;bottom:var(--pad)!important}
+ #lab #guide{left:var(--pad)!important;right:auto!important;top:auto!important;bottom:var(--pad)!important;width:auto!important;max-width:calc(var(--field) - 3 * var(--pad));height:auto!important;padding:3px 10px!important;background:#03111dcc!important;border:1px solid #6fefff44!important;border-radius:4px!important;font-weight:700!important;font-family:monospace!important;line-height:1.3!important;pointer-events:none}
+ #lab #nextBox{left:calc(var(--field) / 2)!important;right:auto!important;bottom:16%!important;top:auto!important;width:auto!important;height:auto!important;transform:translateX(-50%)!important;padding:8px 18px!important;white-space:nowrap!important}
 }
 
 /* 정제반: 레이나를 반응로 오른쪽 아래 원 안에 고정, 대사는 그 위 빈 자리에 */
@@ -1146,7 +1158,8 @@ function warehouse(){
  hideNext();roundGain=0;displayPower();renderSell()
  if(bays.length&&efficiency())return launch(0)
  activeBatch=null
- $('#reactor').removeAttribute('srcdoc')
+ $('#reactor').classList.add('idle')
+ $('#reactor').srcdoc=LAB.replace('<\/style><main>','main{width:100vw!important;height:100vh!important;aspect-ratio:auto!important}<\/style><main>').replace('__ORE_COUNT__','1').replace('__CARGO_RATE__','1')
  renderQueue()
  $('#guide').textContent=efficiency()?'정제할 박스가 없어요':'생산 정지 · 수리가 필요해요'
  setTimeout(()=>efficiency()?labSay(2,'정제할 박스가 없어요. 채굴반에서 같은 광석을 5개 이상 모아 주세요.'):labSay(4,'설비가 멈췄어요! 수리반을 먼저 불러 주세요.'),500)
@@ -1202,6 +1215,7 @@ function launch(i){
  $('#manifest').close()
  document.body.classList.add('labOn')
  $('#lab').hidden=false
+ $('#reactor').classList.remove('idle')
  lastGrade=''
  renderQueue()
  setTimeout(()=>labSay(1,labHinted?nameOf(activeBatch.k)+' 박스 '+activeBatch.n+'개입, 투입할게요!':nameOf(activeBatch.k)+' 박스 투입! 길게 눌러 조준하고, 손을 떼면 발사돼요.',labHinted?3:5),350)
