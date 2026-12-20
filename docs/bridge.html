@@ -51,13 +51,13 @@ function statusLight(){
  ship.firstElementChild.textContent=n?'⚠ 수리 '+n:'수리 연습'
 }
 onpageshow=onstorage=statusLight;statusLight()
-// ── 조종: W 추진 · S 감속/후진 · A/D 선회 (방향키도 됨) ──
+// ── 조종(비행기식): W 추진 · D 감속/후진 · A 상승 · S 하강 · Q/E 또는 ←/→ 선회 · ↑/↓ 상승/하강 ──
 const ctx=document.querySelector('canvas').getContext('2d')
 ctx.clip(new Path2D("M0 0H66L460 149L590 470L516 560L0 639Z M476 0H1115L925 530H672Z M1202 0H1600V639L1080 560L1006 470L1140 149Z"))
 const CX=800,CY=262,FOCAL=520,SPREAD=3.2
-const KEYS={w:'up',arrowup:'up',s:'down',arrowdown:'down',a:'left',arrowleft:'left',d:'right',arrowright:'right'}
-const held={up:false,down:false,left:false,right:false}
-const ship={speed:.06,turn:0,roll:0}          // speed: 1 = 최대 추진, 음수 = 후진
+const KEYS={w:'fwd',d:'back',a:'climb',arrowup:'climb',s:'dive',arrowdown:'dive',q:'left',arrowleft:'left',e:'right',arrowright:'right'}
+const held={fwd:false,back:false,climb:false,dive:false,left:false,right:false}
+const ship={speed:.06,turn:0,roll:0,pitch:0}          // speed: 1 = 최대 추진, 음수 = 후진
 const MAX_FWD=1,MAX_BACK=-.3,CRUISE=.06
 function setKey(e,down){
  const k=KEYS[e.key?.toLowerCase()]
@@ -100,6 +100,7 @@ const pano=document.createElement('canvas');pano.width=PANO_W;pano.height=PANO_H
  p.globalAlpha=1
 }
 let heading=0                    // 누적 선회 각도(파노라마 위치)
+let elevation=0                  // 누적 상승/하강 각도(파노라마 위아래 위치)
 const hud=document.createElement('div')
 hud.style.cssText='position:absolute;left:50%;top:18.6%;transform:translateX(-50%);font:bold 1.15cqw monospace;letter-spacing:.12em;color:#a4faff;text-shadow:0 0 8px #29cff4;white-space:nowrap;pointer-events:none;text-align:center'
 document.querySelector('main').insertBefore(hud,map)
@@ -109,15 +110,18 @@ function fly(now){
  const dt=Math.min(.05,(now-last)/1000);last=now
  if(!map.hidden)return
  // 추진: 누르는 동안 가속, 떼면 순항 속도로 천천히 돌아감
- if(held.up)ship.speed=Math.min(MAX_FWD,ship.speed+.55*dt)
- else if(held.down)ship.speed=Math.max(MAX_BACK,ship.speed-.7*dt)
+ if(held.fwd)ship.speed=Math.min(MAX_FWD,ship.speed+.55*dt)
+ else if(held.back)ship.speed=Math.max(MAX_BACK,ship.speed-.7*dt)
  else ship.speed+=(CRUISE-ship.speed)*Math.min(1,.35*dt)
  // 선회: 부드럽게 붙고 풀림, 몸체는 도는 쪽으로 살짝 기욺(롤)
  const want=(held.right?1:0)-(held.left?1:0)
  ship.turn+=(want-ship.turn)*Math.min(1,4*dt)
  ship.roll+=(ship.turn*.09-ship.roll)*Math.min(1,3*dt)
- const move=ship.speed*1.6*dt, yaw=ship.turn*.9*dt
- heading+=yaw
+ // 상승/하강: A(↑)는 기수를 들어 올라가고 S(↓)는 기수를 숙여 내려감
+ const wantPitch=(held.climb?1:0)-(held.dive?1:0)
+ ship.pitch+=(wantPitch-ship.pitch)*Math.min(1,4*dt)
+ const move=ship.speed*1.6*dt, yaw=ship.turn*.9*dt, pitchRate=ship.pitch*.7*dt
+ heading+=yaw;elevation+=pitchRate
  ctx.clearRect(0,0,1600,900)
  ctx.save()
  ctx.translate(CX,CY);ctx.rotate(-ship.roll);ctx.translate(-CX,-CY)
@@ -126,13 +130,16 @@ function fly(now){
  const off=((heading*FOCAL*SPREAD*.35)%PANO_W+PANO_W)%PANO_W
  ctx.save()
  ctx.translate(CX,CY);ctx.scale(zoom,zoom);ctx.translate(-CX,-CY)
- for(const base of [-off,-off+PANO_W])ctx.drawImage(pano,base-800,0)
+ const voff=((elevation*FOCAL*SPREAD*.35)%PANO_H+PANO_H)%PANO_H   // 올라가면 원경이 아래로 흐름
+ for(const base of [-off,-off+PANO_W])for(const vb of [voff-PANO_H,voff])ctx.drawImage(pano,base-800,vb)
  ctx.restore()
  ctx.strokeStyle=ctx.fillStyle='#e2f8ff'
  const streak=Math.abs(ship.speed)>.25
  for(const s of stars){
   s.z-=move
   s.x-=yaw*s.z*SPREAD          // 선회하면 모든 별이 같은 각도로 옆으로 흐름
+  s.y+=pitchRate*s.z*SPREAD     // 상승하면 별이 아래로 흐름
+  if(Math.abs(s.y)>SPREAD*.75){s.y=-Math.sign(s.y)*SPREAD*(.7+Math.random()*.05);s.px=null;continue}
   if(s.z<.02||s.z>1||Math.abs(s.x)>SPREAD*1.2){
    Object.assign(s,newStar(ship.speed>=0?1:.03+Math.random()*.1))
    if(Math.abs(s.x)>SPREAD*1.2)s.x=-Math.sign(yaw||1)*SPREAD*(.9+Math.random()*.2)
@@ -151,7 +158,7 @@ function fly(now){
  }
  ctx.restore()
  // 앞 유리 조준 표시(그림에 있던 것을 우주 위에 다시 그림), 선회하면 반대쪽으로 살짝 밀림
- const rx=CX-ship.turn*18, ry=CY+22
+ const rx=CX-ship.turn*18, ry=CY+22+ship.pitch*14
  ctx.save();ctx.strokeStyle='#6fefff';ctx.shadowColor='#29cff4';ctx.shadowBlur=10;ctx.globalAlpha=.75;ctx.lineWidth=2.5
  ctx.beginPath();ctx.arc(rx,ry,40,0,7);ctx.stroke()
  ctx.beginPath();ctx.arc(rx,ry,8,0,7);ctx.stroke()
@@ -159,8 +166,9 @@ function fly(now){
  for(const side of [-1,1]){ctx.beginPath();ctx.arc(rx,ry,130,side>0?-.45:Math.PI-.45,side>0?.45:Math.PI+.45);ctx.stroke()}
  ctx.restore()
  const pct=Math.round(ship.speed*100)
- const turnTxt=ship.turn<-.15?'◀ 좌선회':ship.turn>.15?'우선회 ▶':''
- hud.innerHTML=(pct<0?'후진 '+(-pct):'추진 '+pct)+'%　'+turnTxt+'<br><small style="opacity:.6;font-size:.75em">W 추진 · S 감속 · A/D 선회</small>'
+ const turnTxt=(ship.turn<-.15?'◀ 좌선회 ':ship.turn>.15?'우선회 ▶ ':'')+(ship.pitch>.15?'▲ 상승':ship.pitch<-.15?'▼ 하강':'')
+ const alt=Math.round(elevation*1000)
+ hud.innerHTML=(pct<0?'후진 '+(-pct):'추진 '+pct)+'%　고도 '+alt+'　'+turnTxt+'<br><small style="opacity:.6;font-size:.75em">W 추진 · D 감속 · A 상승 · S 하강 · Q/E 선회</small>'
 }
 requestAnimationFrame(fly)
 </script></html>
