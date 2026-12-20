@@ -1,13 +1,13 @@
 const screenGame=document.querySelector('iframe')
+// 게임 화면 틀 = 휴대폰 가로 19.5:9 고정 (844×390, 요즘 휴대폰 기준). PC에서도 이 틀 안에 그리고 남는 곳은 여백.
+const FRAME_W=844,FRAME_H=390
 function layout(){
  const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight
  const vertical=h>w, width=Math.max(w,h),height=Math.min(w,h)
- // Give the game its own landscape viewport, including touch and WebGL coordinates.
- const scale=Math.max(height/600,Math.min(1,width/580))
- const innerW=Math.round(width/scale),innerH=Math.min(600,Math.round(height/scale),Math.round(innerW/1.47))
+ const scale=Math.min(width/FRAME_W,height/FRAME_H)
  Object.assign(screenGame.style,{
-   width:innerW+'px',height:innerH+'px',
-   transform:'translate(-50%,-50%) rotate('+(vertical?90:0)+'deg) scale('+Math.min(width/innerW,height/innerH)+')'
+   width:FRAME_W+'px',height:FRAME_H+'px',
+   transform:'translate(-50%,-50%) rotate('+(vertical?90:0)+'deg) scale('+scale+')'
  })
 }
 layout()

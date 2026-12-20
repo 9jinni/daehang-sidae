@@ -1,8 +1,10 @@
 <!doctype html><html lang="ko"><meta charset=utf-8><title>함교</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#02070d;color:#cefbff;font:1.65cqw monospace;overflow:hidden}
-main{position:absolute;inset:0;margin:auto;width:min(100vw,177.778vh);aspect-ratio:16/9;background:url(bridge.png) center/100% 100%;container-type:inline-size}
+/* 함교 그림(16:9)을 19.5:9 틀에 꽉 채움: 아래 콘솔 기준으로 맞추고 위쪽(천장)이 잘림 */
+main{position:absolute;left:50%;bottom:0;margin-left:calc(max(100vw,177.778vh) / -2);width:max(100vw,177.778vh);aspect-ratio:16/9;background:url(bridge.png) center/100% 100%;container-type:inline-size}
 canvas,section,svg{position:absolute;inset:0;width:100%;height:100%}
+section{position:fixed}
 a,button{position:absolute;cursor:pointer;color:#a4faff;text-decoration:none;background:none;border:none;font:bold 1.5cqw monospace;letter-spacing:.09em;display:grid;place-items:end center;padding:0}
 a:hover,button:hover,:focus-visible{filter:brightness(1.5);outline:1px solid #7cffff99;border-radius:12px}
 span{background:#021524e8;border-bottom:2px solid currentColor;padding:.22em .75em;text-shadow:0 0 8px;box-shadow:0 0 14px #29cff43d}
@@ -99,8 +101,8 @@ const pano=document.createElement('canvas');pano.width=PANO_W;pano.height=PANO_H
 }
 let heading=0                    // 누적 선회 각도(파노라마 위치)
 const hud=document.createElement('div')
-hud.style.cssText='position:absolute;left:50%;top:2.2%;transform:translateX(-50%);font:bold 1.15cqw monospace;letter-spacing:.12em;color:#a4faff;text-shadow:0 0 8px #29cff4;white-space:nowrap;pointer-events:none;text-align:center'
-document.querySelector('main').append(hud)
+hud.style.cssText='position:absolute;left:50%;top:18.6%;transform:translateX(-50%);font:bold 1.15cqw monospace;letter-spacing:.12em;color:#a4faff;text-shadow:0 0 8px #29cff4;white-space:nowrap;pointer-events:none;text-align:center'
+document.querySelector('main').insertBefore(hud,map)
 let last=performance.now()
 function fly(now){
  requestAnimationFrame(fly)
@@ -149,7 +151,7 @@ function fly(now){
  }
  ctx.restore()
  // 앞 유리 조준 표시(그림에 있던 것을 우주 위에 다시 그림), 선회하면 반대쪽으로 살짝 밀림
- const rx=CX-ship.turn*18, ry=CY-28
+ const rx=CX-ship.turn*18, ry=CY+22
  ctx.save();ctx.strokeStyle='#6fefff';ctx.shadowColor='#29cff4';ctx.shadowBlur=10;ctx.globalAlpha=.75;ctx.lineWidth=2.5
  ctx.beginPath();ctx.arc(rx,ry,40,0,7);ctx.stroke()
  ctx.beginPath();ctx.arc(rx,ry,8,0,7);ctx.stroke()
