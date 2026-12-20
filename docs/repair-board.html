@@ -876,7 +876,8 @@ function invoice(next,finish=false){
  let v=ship()
  if(v.faults?.[0]?.id!==job.id||v.faults[0].spent!==job.spent){location.reload();return false}
  if(!finish){
-  if(v.credits<fee&&v.faults.length<96){msg('Low CR · Sell metal at dock.','bad');return false}
+  // CR이 모자라도 수리는 막지 않음: 외상(빚)으로 진행하고, 정제실에서 금속을 팔아 갚게 함
+  if(v.credits<fee)msg('CR 부족 · 외상 수리 중 (정제실에서 금속을 팔아 갚으세요)','bad')
   v.credits-=fee;v.faults[0].spent+=fee;v.faults[0].fill=next
  }else{v.repairsPaid=(v.repairsPaid||0)+1;v.faults.shift()}
  v.revision=(v.revision||0)+1

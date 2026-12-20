@@ -86,29 +86,47 @@ addEventListener('mouseup',e=>{if(e.button===0)held.fire=false})
 addEventListener('contextmenu',e=>e.preventDefault())
 function newStar(z){return{x:(Math.random()*2-1)*SPREAD,y:(Math.random()*2-1)*SPREAD*.6,z:z??Math.random()*.98+.02,px:null,py:null}}
 const stars=Array.from({length:450},()=>newStar())
-// ── 원경 = 우주 구(360°). 어느 쪽으로 돌거나 뒤집혀도 하늘이 이어짐 ──
-// 하늘 그림(정거원통 2048×1024)을 코드로 한 번 그림: 천체(행성·은하) 없이 옅은 별과 아주 흐린 빛 몇 군데만
+// ── 원경 = 우주 구(360°) 3겹. 어느 쪽으로 돌거나 뒤집혀도 하늘이 이어지고,
+//    가까운 겹일수록 더 많이 돌고(시차) 속도에 더 당겨져서 입체감이 남 ──
+// 겹마다 정거원통 그림(2048×1024)을 코드로 한 번 그림. 천체(행성·은하)는 없음
 const SKY_W=2048,SKY_H=1024
-const skyTex=document.createElement('canvas');skyTex.width=SKY_W;skyTex.height=SKY_H
-{
- const p=skyTex.getContext('2d')
- p.fillStyle='#01040b';p.fillRect(0,0,SKY_W,SKY_H)
+function skyLayer(bg,draw){
+ const c=document.createElement('canvas');c.width=SKY_W;c.height=SKY_H
+ const p=c.getContext('2d')
+ if(bg){p.fillStyle=bg;p.fillRect(0,0,SKY_W,SKY_H)}
  p.globalCompositeOperation='lighter'
- const blob=(x,y,r,col)=>{for(const dx of [-SKY_W,0,SKY_W]){const g=p.createRadialGradient(x+dx,y,0,x+dx,y,r);g.addColorStop(0,col);g.addColorStop(1,'#0000');p.fillStyle=g;p.fillRect(x+dx-r,y-r,r*2,r*2)}}
- for(const [x,y,r,c] of [[300,420,420,'#0d2a4a30'],[1150,560,520,'#1a124022'],[1700,380,380,'#08303a28'],[820,300,300,'#14183a20']])blob(x,y,r,c)
- const star=(n,minA,maxA,big)=>{for(let i=0;i<n;i++){
-  const z=Math.random()*2-1, lat=Math.asin(z), lon=Math.random()*Math.PI*2
-  const x=lon/(Math.PI*2)*SKY_W, y=(.5-lat/Math.PI)*SKY_H
-  const w=Math.min(8,1/Math.max(.15,Math.cos(lat)))         // 위아래 끝으로 갈수록 가로로 늘려 그려야 구에서 점으로 보임
-  const b=Math.random(), sz=big?1.6+b*1.4:.7+b*.6
-  p.globalAlpha=minA+b*(maxA-minA)
-  p.fillStyle=b>.93?'#ffe2b8':b>.8?'#c4e4ff':'#e8f2ff'
-  p.beginPath();p.ellipse(x,y,sz*w,sz,0,0,7);p.fill()
-  if(big){p.globalAlpha*=.25;p.beginPath();p.ellipse(x,y,sz*w*3.5,sz*3.5,0,0,7);p.fill()}
- }}
- star(2200,.15,.55,false);star(70,.5,.95,true)
- p.globalAlpha=1
+ draw(p);p.globalAlpha=1
+ return c
 }
+const onSphere=()=>{const z=Math.random()*2-1,lat=Math.asin(z),lon=Math.random()*Math.PI*2
+ return{x:lon/(Math.PI*2)*SKY_W,y:(.5-lat/Math.PI)*SKY_H,w:Math.min(8,1/Math.max(.15,Math.cos(lat)))}}   // w: 위아래 끝은 가로로 늘려 그려야 구에서 둥글게 보임
+function skyStars(p,n,minA,maxA,minS,maxS,glow){for(let i=0;i<n;i++){
+ const {x,y,w}=onSphere(), b=Math.random(), sz=minS+b*(maxS-minS)
+ p.globalAlpha=minA+b*(maxA-minA)
+ p.fillStyle=b>.93?'#ffe2b8':b>.8?'#c4e4ff':'#e8f2ff'
+ for(const dx of [-SKY_W,0,SKY_W]){
+  p.beginPath();p.ellipse(x+dx,y,sz*w,sz,0,0,7);p.fill()
+  if(glow){const a=p.globalAlpha;p.globalAlpha=a*glow;p.beginPath();p.ellipse(x+dx,y,sz*w*3.5,sz*3.5,0,0,7);p.fill();p.globalAlpha=a}
+ }
+}}
+function haze(p,n,rMin,rMax,cols,stretch=1){for(let i=0;i<n;i++){
+ const {x,y,w}=onSphere(), r=rMin+Math.random()*(rMax-rMin), col=cols[i%cols.length]
+ for(const dx of [-SKY_W,0,SKY_W]){
+  p.save();p.translate(x+dx,y);p.scale(Math.min(3,w)*stretch,1)
+  const g=p.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,col);g.addColorStop(1,'#0000')
+  p.fillStyle=g;p.globalAlpha=1;p.fillRect(-r,-r,r*2,r*2);p.restore()
+ }
+}}
+const SKY_LAYERS=[
+ // 1겹(가장 멀리): 짙은 바탕 + 아주 작은 별
+ skyLayer('#01040b',p=>{haze(p,4,320,520,['#0d2a4a26','#1a12401c','#08303a20']);skyStars(p,2600,.12,.45,.5,1,0)}),
+ // 2겹(중간): 흐린 청록·보라 빛 몇 군데 + 중간 별
+ skyLayer(null,p=>{haze(p,7,140,300,['#1d5a8a22','#3a2a7a1c','#13606a20'],1.6);skyStars(p,320,.3,.75,.9,1.6,.2)}),
+ // 3겹(가까이): 옅은 먼지 자락 + 밝은 별 몇 개
+ skyLayer(null,p=>{haze(p,14,60,150,['#2a8fb012','#6a4ab010','#3fd1e80e'],2.4);skyStars(p,60,.55,.95,1.5,2.8,.28)}),
+]
+// 겹마다: 도는 양 배율, 속도에 당겨지는 양
+const SKY_PARALLAX=[[1,.03],[1.18,.07],[1.45,.13]]
 const skyCv=document.getElementById('sky')
 const sky=(()=>{
  const gl=skyCv.getContext('webgl',{antialias:false,alpha:false});if(!gl)return null
@@ -116,29 +134,40 @@ const sky=(()=>{
  const prog=gl.createProgram()
  gl.attachShader(prog,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'))
  gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,`precision highp float;
-uniform sampler2D T;uniform vec2 R;uniform float yaw,pitch,roll,F;
+uniform sampler2D T0,T1,T2;uniform vec2 R;uniform float yaw,pitch,roll,F,spd;uniform vec3 K,Z;
+vec2 look(vec2 p,float k,float z){
+ float f=F*(1.+spd*z);
+ vec3 d=normalize(vec3((p.x-${CX}.)/f,-(p.y-${CY}.)/f,1.));
+ float c=cos(roll),s=sin(roll);d.xy=vec2(c*d.x+s*d.y,-s*d.x+c*d.y);
+ c=cos(pitch*k);s=sin(pitch*k);d.yz=vec2(c*d.y+s*d.z,-s*d.y+c*d.z);
+ c=cos(yaw*k);s=sin(yaw*k);d.xz=vec2(c*d.x+s*d.z,-s*d.x+c*d.z);
+ return vec2(atan(d.x,d.z)/6.2831853+.5,.5-asin(clamp(d.y,-1.,1.))/3.1415927);
+}
 void main(){
  vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/R*vec2(1600.,739.);
- vec3 d=normalize(vec3((p.x-${CX}.)/F,-(p.y-${CY}.)/F,1.));
- float c=cos(roll),s=sin(roll);d.xy=vec2(c*d.x+s*d.y,-s*d.x+c*d.y);
- c=cos(pitch);s=sin(pitch);d.yz=vec2(c*d.y+s*d.z,-s*d.y+c*d.z);
- c=cos(yaw);s=sin(yaw);d.xz=vec2(c*d.x+s*d.z,-s*d.x+c*d.z);
- vec2 uv=vec2(atan(d.x,d.z)/6.2831853+.5,.5-asin(clamp(d.y,-1.,1.))/3.1415927);
- gl_FragColor=texture2D(T,uv);
+ vec3 col=texture2D(T0,look(p,K.x,Z.x)).rgb;
+ vec4 m=texture2D(T1,look(p,K.y,Z.y));col+=m.rgb*m.a;
+ vec4 n=texture2D(T2,look(p,K.z,Z.z));col+=n.rgb*n.a;
+ gl_FragColor=vec4(col,1.);
 }`))
  gl.linkProgram(prog);gl.useProgram(prog)
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW)
  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)
- const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex)
- gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,skyTex)
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
- const U={};for(const n of ['R','yaw','pitch','roll','F'])U[n]=gl.getUniformLocation(prog,n)
- return(yaw,pitch,roll,F)=>{
+ SKY_LAYERS.forEach((img,i)=>{
+  gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+  gl.uniform1i(gl.getUniformLocation(prog,'T'+i),i)
+ })
+ const U={};for(const n of ['R','yaw','pitch','roll','F','spd','K','Z'])U[n]=gl.getUniformLocation(prog,n)
+ gl.uniform3f(U.K,...SKY_PARALLAX.map(v=>v[0]));gl.uniform3f(U.Z,...SKY_PARALLAX.map(v=>v[1]))
+ return(yaw,pitch,roll,speed)=>{
   const w=skyCv.clientWidth*devicePixelRatio|0,h=skyCv.clientHeight*devicePixelRatio|0
   if(skyCv.width!==w||skyCv.height!==h){skyCv.width=w;skyCv.height=h;gl.viewport(0,0,w,h)}
-  gl.uniform2f(U.R,w,h);gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.roll,roll);gl.uniform1f(U.F,F)
+  gl.uniform2f(U.R,w,h);gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.roll,roll)
+  gl.uniform1f(U.F,FOCAL);gl.uniform1f(U.spd,Math.max(0,speed))
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
  }
 })()
@@ -252,7 +281,7 @@ function fly(now){
  ctx.save()
  ctx.translate(CX,CY);ctx.rotate(-ship.roll);ctx.translate(-CX,-CY)
  // 원경(우주 구): 선회·상승·기울기에 맞춰 구 안쪽을 봄. 빠를수록 살짝 당겨 보임
- sky?.(heading,elevation,ship.roll,FOCAL*(1+Math.max(0,ship.speed)*.06))
+ sky?.(heading,elevation,ship.roll,ship.speed)
  ctx.strokeStyle=ctx.fillStyle='#e2f8ff'
  const streak=Math.abs(ship.speed)>.25
  for(const s of stars){
