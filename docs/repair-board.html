@@ -692,8 +692,9 @@ function icon(k){
  }
  return '<img class="kitIcon" alt="" src="'+icons[k]+'">'
 }
+const PITCH=2.45
 function build(lv,state){
- let w=Math.max(...lv.paths.map(p=>p.length))*3.25+5,h=lv.dual?7:4.4
+ let w=Math.max(...lv.paths.map(p=>p.length))*PITCH+3.4,h=lv.dual?7:4.4  // 부품 사이 간격을 좁혀 서로 맞물려 보이게
  lv.view={cx:0,W:w,minY:-h/2,maxY:h/2}
  let start=-w/2+1.12,lastX=-start
  const source=wheel(root,start,0,.04,.71,brass,true)
@@ -704,7 +705,7 @@ function build(lv,state){
  let y=lv.dual?(r?-1.61:1.61):0
  let prev=[start,0]
  for(let [j,i] of path.entries()){
- const s=lv.slots[i],x=lv.dual&&!j?start+2.63:lv.dual?start+2.63+(lastX-start-2.63)*j/path.length:start+(lastX-start)*(j+1)/(path.length+1)
+ const s=lv.slots[i],x=lv.dual&&!j?start+PITCH:lv.dual?start+PITCH*(j+1):start+PITCH*(j+1)
  let yy=lv.dual&&!j?0:y
  if(!r||j){
  rod(root,-.49,steel,.18)(...prev,x,yy)
@@ -744,7 +745,8 @@ function build(lv,state){
  for(let s of lv.slots){let mesh=slotObj[s.id].mesh;if(!mesh)continue
  let a=res.inputs[s.id],b=res.outputs[s.id]
  mesh.userData.tick(b?a.fn(time):.6,b?b.fn(time):.5)}
- pointers.forEach(([ghost,real],i)=>{ghost(lv.targets[i].fn(time));let x=res.actual[i];real(x?.kind===lv.targets[i].kind?x.fn(time):null)})
+ // 목표(민트) 표시는 구동축에서 그 출력까지 이어졌을 때만 같이 움직임. 안 이어졌으면 멈춰 있음
+ pointers.forEach(([ghost,real],i)=>{let x=res.actual[i],on=x?.kind===lv.targets[i].kind;ghost(lv.targets[i].fn(on?time:0));real(on?x.fn(time):null)})
  }
  $('title').textContent=lv.end.label
  $('story').innerHTML=lv.desc+' □ <b id="left"></b>.'
@@ -1045,14 +1047,14 @@ function frame(now){
       else if (s.kind === 'belt'){ o.mesh.getObjectByName('PA').rotation.z = -th * R(s.axle); o.mesh.getObjectByName('PB').rotation.z = -th * R(s.axle2); o.mesh.position.y = bad ? Math.sin(now / 30) * 0.03 : 0; }
       else if (s.kind === 'bevel'){ o.mesh.getObjectByName('A').rotation.y = -th * R(s.axle); o.mesh.getObjectByName('B').rotation.y = th * (res.V !== undefined && !jam ? res.V : 0); }
       else o.mesh.rotation.z = -th * R(s.axle); }
-    const E = LV.end, EA = LV.axles[E.axle];
-    if (E.type === 'rot'){ targetObj.real.rotation.z = -th * R(E.axle); targetObj.ghost.rotation.z = -th * E.target; }
-    if (E.type === 'bevel'){ const v = !jam && res.V !== undefined ? res.V : 0; targetObj.real.rotation.y = -th * v; targetObj.vshaft.rotation.y = -th * v; targetObj.ghost.rotation.y = -th * E.target; }
+    const E = LV.end, EA = LV.axles[E.axle], gth = !jam && res.ratio && res.ratio[E.axle] !== undefined ? th : 0;  // 목표 표시는 출력축이 구동축에 이어졌을 때만 움직임
+    if (E.type === 'rot'){ targetObj.real.rotation.z = -th * R(E.axle); targetObj.ghost.rotation.z = -gth * E.target; }
+    if (E.type === 'bevel'){ const v = !jam && res.V !== undefined ? res.V : 0; targetObj.real.rotation.y = -th * v; targetObj.vshaft.rotation.y = -th * v; targetObj.ghost.rotation.y = -gth * E.target; }
     if (E.type === 'crank'){ const pist = (arm, ang) => { const px = EA.x + arm * Math.cos(ang), py = EA.y + arm * Math.sin(ang); return { px, py, sx: px + Math.sqrt(ROD_L * ROD_L - (py - EA.y) ** 2) }; };
       const going = !jam && res.crank && res.ratio[E.axle] !== undefined, ang = going ? -th * res.ratio[E.axle] : 0, arm = res.crank ? res.crank.arm : 0.45, p = pist(arm, ang);
       targetObj.block.position.set(p.sx + 0.3, EA.y, MOUNT_Z); const L = Math.hypot(p.sx - p.px, EA.y - p.py);
       targetObj.rod.visible = !!res.crank; targetObj.rod.scale.x = L; targetObj.rod.position.set((p.px + p.sx) / 2, (p.py + EA.y) / 2, MOUNT_Z + 0.12); targetObj.rod.rotation.z = Math.atan2(EA.y - p.py, p.sx - p.px);
-      const g = pist(E.arm, -th * E.target); targetObj.ghost.position.set(g.sx + 0.3, EA.y, MOUNT_Z); }
+      const g = pist(E.arm, -gth * E.target); targetObj.ghost.position.set(g.sx + 0.3, EA.y, MOUNT_Z); }
   }
   if (camGoal){ camera.position.lerp(camGoal, 0.1); controls.target.lerp(tgtGoal, 0.1); if (camera.position.distanceTo(camGoal) < 0.05) camGoal = tgtGoal = null; }
   controls.update(); renderer.render(scene, camera);
