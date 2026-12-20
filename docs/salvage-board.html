@@ -1004,7 +1004,7 @@ function warehouse(){
  <div class="hint">${faults.length?'<button id="teamNow" style="background:#a13623;margin:0;min-height:30px">⚠ 수리팀 · 고장 '+faults.length+'건 · 효율 '+efficiency()+'%</button>':bays.length?'×는 철 기준 가격 배율입니다. 박스를 눌러 정제하세요.':'벨트 바닥부터 같은 광석 5개를 모으면 박스가 들어와요.'}</div>
  <div class="trading"><details><summary>희귀 금속 ${metals.length}개　⚡ ${power}/1,000</summary>${metals.map(m=>`<div>${m.grade}급 · ${nameOf(m.k)}계 합금　${m.multiplier ? "×"+m.multiplier+" · " : ""}${m.value.toLocaleString()} CR</div>`).join('')}</details>
  <button id=sell ${metals.length?'':'disabled'}>일괄 판매　${metals.reduce((v,m)=>v+m.value,0).toLocaleString()} CR</button></div>
- <footer><button id=improve>설비 강화　${credits.toLocaleString()} CR</button><button id=close>정리 공장으로</button></footer></div>`
+ <footer><button id=toBridge style="background:#123a52">‹ 함교</button><button id=toRepair style="background:#123a52">함선 수리</button><button id=improve>설비 강화　${credits.toLocaleString()} CR</button><button id=close>정리 공장으로</button></footer></div>`
  if(faults.length)$('#teamNow').onclick=toTeam
  $('#testBoxes').onclick=()=>{if(!efficiency())return alertFault()
   const first=bays.length
@@ -1017,6 +1017,8 @@ function warehouse(){
  $('#sell').onclick=()=>{credits+=metals.reduce((v,m)=>v+m.value,0);metals=[];updateUI();warehouse()}
  $('#improve').onclick=()=>equipment()
  $('#close').onclick=()=>panel.close()
+ $('#toBridge').onclick=()=>{persist();location.href='bridge.html'}
+ $('#toRepair').onclick=toTeam
  if(!panel.open)panel.showModal()
  panel.scrollTop=0
 }
