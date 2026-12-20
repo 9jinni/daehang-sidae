@@ -261,16 +261,17 @@ hudCss.textContent=`
 #keys{left:50%;top:10.6%;transform:translateX(-50%);font-size:.72cqw;opacity:.55;white-space:nowrap}
 #sub{left:50%;top:15.5%;transform:translateX(-50%);width:max-content;max-width:33cqw;font:bold 1.05cqw sans-serif;color:#eaffff;background:#010a12c4;padding:.35cqw .9cqw;border-left:3px solid #ffc860;opacity:0;transition:opacity .25s;text-align:center}
 #sub.on,#comm.on{opacity:1}
+#comm.on{transform:none}   /* 이벤트(무전)가 오면 크게 펼쳐짐 */
 #sub b{color:#ffc860}
-#comm{right:3.5%;top:4.5%;width:12.5cqw;display:flex;gap:.5cqw;align-items:stretch;padding:.35cqw;border:1px solid #6fefffaa;background:#021422cc;opacity:0;transition:opacity .3s;clip-path:polygon(0 0,92% 0,100% 14%,100% 100%,8% 100%,0 86%)}
+#comm{right:3.5%;top:4.5%;width:21cqw;display:flex;gap:.7cqw;align-items:stretch;padding:.45cqw;border:1px solid #6fefffaa;background:#021422d8;box-shadow:0 0 1.2cqw #29cff455;opacity:0;transform:scale(.55);transform-origin:100% 0;transition:opacity .3s,transform .35s cubic-bezier(.2,1.4,.4,1);clip-path:polygon(0 0,92% 0,100% 14%,100% 100%,8% 100%,0 86%)}
 #comm .face iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;opacity:0;transition:opacity .4s}
 #comm .face iframe.on{opacity:1}
-#comm .face{flex:none;width:6.2cqw;height:6.8cqw;background:#0a1d2a url(reina-comm.png) 50% 30%/150% auto no-repeat;border:1px solid #6fefff66;position:relative;overflow:hidden}
+#comm .face{flex:none;width:12.5cqw;height:13.5cqw;background:#0a1d2a url(reina-comm.png) 50% 30%/150% auto no-repeat;border:1px solid #6fefff66;position:relative;overflow:hidden}
 #comm .face:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(#0000 0 2px,#29cff422 2px 3px);animation:scan 3s linear infinite}
 @keyframes scan{to{background-position:0 60px}}
-#comm .side{display:flex;flex-direction:column;justify-content:space-between;font-size:.72cqw;letter-spacing:.1em}
-#comm .wave{display:flex;align-items:flex-end;gap:2px;height:2.6cqw}
-#comm .wave i{width:.32cqw;background:#7ff6ff;animation:wv .5s ease-in-out infinite alternate}
+#comm .side{flex:1;display:flex;flex-direction:column;justify-content:space-between;font-size:1.05cqw;letter-spacing:.1em}
+#comm .wave{display:flex;align-items:flex-end;gap:3px;height:4.5cqw}
+#comm .wave i{width:.5cqw;background:#7ff6ff;animation:wv .5s ease-in-out infinite alternate}
 @keyframes wv{from{height:15%}to{height:100%}}
 #thrust{left:6%;top:40%;width:8.5cqw;text-align:center;font-size:.8cqw}
 #thrust .ring{width:6.4cqw;height:6.4cqw;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#7ff6ff calc(var(--p)*1%),#0d3342 0);-webkit-mask:radial-gradient(circle,#0000 58%,#000 60%);mask:radial-gradient(circle,#0000 58%,#000 60%)}
