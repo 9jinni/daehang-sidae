@@ -323,6 +323,31 @@ button.ico.alert{color:#ffd2c4!important;text-shadow:0 0 6px #ff5a2a!important;a
  #radio{--crewH:23%!important}
  header{font-size:11px!important;line-height:1.25}
 }
+
+/* ── 게임판: 레일 = 세로 화물 컨테이너(lane-shell), 칸 = 컨테이너 칸(slot-cell), 빈칸도 또렷하게 ── */
+#belts .lane{background:none!important;border:7px solid transparent!important;border-width:16px 7px 14px!important;border-image:url(lane-shell.webp) 70 30 64 fill / 16px 7px 14px stretch!important;box-shadow:0 4px 10px #000c!important;padding:0 1px!important}
+#belts .lane:hover,#belts .lane.active{filter:brightness(1.2) drop-shadow(0 0 6px #29cff4)!important}
+#belts .lane:last-child{filter:sepia(.5) hue-rotate(-25deg) saturate(1.4)}
+#belts .lane:last-child:hover,#belts .lane:last-child.active{filter:sepia(.5) hue-rotate(-25deg) saturate(1.4) brightness(1.2)!important}
+.lane:after{display:none!important}
+#belts .lane span{position:relative;z-index:3;margin:-13px -4px 2px!important;height:calc(var(--h)*.62)!important;font-size:min(1.6vw,2.6vh)!important}
+.track{background:none!important;gap:2px!important}
+.track:after{display:none!important}
+.track .ore,#belts .ore{border:4px solid transparent!important;border-image:url(slot-cell.webp) 22 fill / 4px stretch!important;border-radius:0!important;background:none!important}
+.track .ore:not(.empty){background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--c) 35%,transparent),transparent 72%)!important}
+.track .ore.empty{opacity:.75}
+.ore:before,.ore:after{display:none!important}
+.lift{background:linear-gradient(#0a1622cc,#050c14cc)!important;color:#6fefff!important;text-shadow:0 0 8px #29cff4;border:1px solid #6fefff44}
+/* 맨 위 정보줄·창고 칸 */
+main header,main aside{background:none!important;border:8px solid transparent!important;border-image:url(panel-button.webp) 52 fill / 8px stretch!important;color:#cdfaff}
+#stock .line{background:#03111dcc;border:1px solid #6fefff44;border-radius:3px;color:#8fdfe8!important}
+#belts:before{background:linear-gradient(#0a1522ee,#050b13ee)!important;border:1px solid #6fefff44!important;border-radius:6px!important;box-shadow:inset 0 1px #6fefff55,0 0 14px #000c!important}
+.ore.chosen,.chosen{outline:2px solid #6fefff!important;outline-offset:-2px;box-shadow:0 0 8px #29cff4,inset 0 0 8px #29cff455!important}
+#belts .lane.active,#belts .lane.pending{outline:2px solid #6fefff;outline-offset:1px}
+#belts .lane span{color:#e6fdff!important;text-shadow:0 0 6px #29cff4,0 0 2px #29cff4!important;font-size:min(1.9vw,3vh)!important}
+#belts .lane span{white-space:nowrap;overflow:hidden}
+#belts .lane:last-child span{font-size:min(1.25vw,2.2vh)!important;letter-spacing:-.03em}
+main header{white-space:nowrap;font-size:10px!important;letter-spacing:-.02em}
 </style><main><header><a href="bridge.html" style="color:white;text-decoration:none;padding:7px 3px;white-space:nowrap">‹ 함교</a><div><span id=health></span> <output id=points></output> CR　대기 <output id=sets></output></div></header>
 <section><div><div id=plant><img alt="" draggable="false" id=hangar src="salvage-hangar.webp"><img alt="" draggable="false" id=freighter src="salvage-freighter.webp"><img alt="" draggable="false" id=station src="salvage-station.webp"><button id="skipDock" hidden>건너뛰기 »</button>
 <button id=waiting hidden></button><div id=rail></div><div id=bot>
