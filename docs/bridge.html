@@ -241,6 +241,60 @@ function newRock(z){
   tone:['#6d5a4c','#5d5f66','#74604a','#4e5560'][Math.floor(Math.random()*4)]}
 }
 const rocks=Array.from({length:5},()=>newRock())   // 중경·근경은 드문드문
+// ── 빛나는 신호(채집 미니게임 입구): 멀리서 나타나 시간 안에 다가가면 채집 화면으로 감 ──
+// dir = 우주선 기준 방향(단위 벡터, 하늘처럼 돌림), D = 거리. 앞을 향해 날면 D가 줄어듦
+const SIG_KINDS=[['shard','#6ff6ff','PLANET SHARD'],['isle','#ffcf6a','SPACE ISLE'],['wreck','#c493ff','OLD WRECK']]
+let signal=null,sigNext=performance.now()/1000+(new URLSearchParams(location.search).has('signal')?3:22)
+function spawnSignal(){
+ const [kind,col,name]=SIG_KINDS[Math.floor(Math.random()*3)]
+ const yaw=(Math.random()-.5)*1.6,pit=(Math.random()-.5)*.5
+ signal={kind,col,name,x:Math.sin(yaw)*Math.cos(pit),y:Math.sin(pit),z:Math.cos(yaw)*Math.cos(pit),D:38+Math.random()*14,t:55,max:55,done:false}
+ say('Captain! A glowing signal! Fly to it before it fades!',4,3)
+}
+function drawSignal(dt){
+ const now=performance.now()/1000
+ if(!signal){if(now>sigNext&&!ship.down)spawnSignal();return}
+ const g=signal
+ if(!g.done){
+  g.t-=dt
+  g.D-=ship.speed*1.6*dt*Math.max(-.3,g.z)   // 그쪽을 향해 날아야 가까워짐
+  g.D=Math.max(0,g.D)
+  if(g.t<=0){say('Signal lost… Too slow.',3,5);signal=null;sigNext=now+45+Math.random()*25;return}
+  if(g.D<2.5&&g.z>.9){g.done=true;ship.speed=Math.min(ship.speed,.2);say('We are here! Get the claw ready!',2.5,3)
+   setTimeout(()=>location.href='capture.html?k='+g.kind,1400)}
+ }
+ const pulse=.8+.2*Math.sin(now*4)
+ if(g.z>.15){
+  const sx=CX+g.x/g.z*FOCAL,sy=CY-g.y/g.z*FOCAL,R=3+110/Math.max(2.5,g.D)
+  if(sx>-200&&sx<1800&&sy>-200&&sy<940){
+   ctx.save();ctx.globalCompositeOperation='lighter'
+   const H=R*4+26
+   let gr=ctx.createRadialGradient(sx,sy,0,sx,sy,H);gr.addColorStop(0,'#ffffff');gr.addColorStop(.12,g.col+'ee');gr.addColorStop(.4,g.col+'55');gr.addColorStop(1,g.col+'00')
+   ctx.globalAlpha=pulse;ctx.fillStyle=gr;ctx.beginPath();ctx.arc(sx,sy,H,0,7);ctx.fill()
+   ctx.strokeStyle=g.col;ctx.lineWidth=1.5;for(const a of [0,Math.PI/2]){ctx.beginPath();ctx.moveTo(sx-Math.cos(a)*H*.9,sy-Math.sin(a)*H*.9);ctx.lineTo(sx+Math.cos(a)*H*.9,sy+Math.sin(a)*H*.9);ctx.stroke()}   // 반짝이는 십자 빛
+   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1
+   // 몸체(가까워지면 보임): 울퉁불퉁한 덩어리 + 갈라진 틈의 빛
+   if(R>9){ctx.fillStyle='#4a505a';ctx.beginPath();for(let i=0;i<9;i++){const a=i/9*7,r=R*(.85+.2*Math.sin(i*2.7))
+    ctx.lineTo(sx+Math.cos(a)*r,sy+Math.sin(a)*r)}ctx.fill()
+   ctx.strokeStyle=g.col;ctx.lineWidth=Math.max(1,R*.08);ctx.shadowColor=g.col;ctx.shadowBlur=12
+   ctx.beginPath();ctx.moveTo(sx-R*.5,sy-R*.2);ctx.lineTo(sx,sy+R*.1);ctx.lineTo(sx+R*.4,sy-R*.4);ctx.stroke()}
+   // 남은 시간 고리 + 거리
+   ctx.shadowBlur=0;ctx.strokeStyle=g.t<12?'#ff7a5a':g.col;ctx.lineWidth=3;ctx.globalAlpha=.9
+   ctx.beginPath();ctx.arc(sx,sy,R*1.6+18,-Math.PI/2,-Math.PI/2+Math.PI*2*g.t/g.max);ctx.stroke()
+   ctx.fillStyle='#eaffff';ctx.font='bold 15px monospace';ctx.textAlign='center'
+   ctx.fillText(g.name+' · '+Math.ceil(g.t)+'s · '+Math.ceil(g.D*10)+'km',sx,sy+R*1.6+40)
+   ctx.restore()
+   return
+  }
+ }
+ // 화면 밖·뒤: 가장자리 화살표
+ let dx=g.x,dy=-g.y;if(g.z<=.15){const l=Math.hypot(dx,dy)||1;dx=dx/l;dy=dy/l;if(Math.abs(dx)<.2)dx=dx<0?-1:1}
+ const a2=Math.atan2(dy,dx),ex=CX+Math.cos(a2)*640,ey=CY+Math.sin(a2)*230
+ ctx.save();ctx.translate(ex,ey);ctx.rotate(a2);ctx.globalAlpha=pulse;ctx.fillStyle=g.col;ctx.shadowColor=g.col;ctx.shadowBlur=14
+ ctx.beginPath();ctx.moveTo(26,0);ctx.lineTo(-10,-16);ctx.lineTo(-2,0);ctx.lineTo(-10,16);ctx.closePath();ctx.fill()
+ ctx.rotate(-a2);ctx.shadowBlur=0;ctx.fillStyle='#eaffff';ctx.font='bold 14px monospace';ctx.textAlign='center'
+ ctx.fillText(Math.ceil(g.t)+'s',0,-24);ctx.restore()
+}
 const sparks=[], beams=[]
 function rockScreen(a){return{sx:CX+a.x/a.z*FOCAL,sy:CY+a.y/a.z*FOCAL,R:a.r/a.z*FOCAL}}
 function boom(x,y,R,tone){
@@ -380,6 +434,8 @@ function fly(now){
   s.px=sx;s.py=sy
  }
  ctx.globalAlpha=1
+ if(signal){const y0=-signal.y;const o={x:signal.x,y:y0,z:signal.z};turnWith(o);signal.x=o.x;signal.y=-o.y;signal.z=o.z}
+ drawSignal(dt)
  // 소행성: 멀리서 점점 다가옴(가까운 것을 나중에 그림)
  const rx=aim.x, ry=aim.y
  // 기수 방향 표시(가운데 작은 점)

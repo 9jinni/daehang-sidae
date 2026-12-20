@@ -1,0 +1,347 @@
+<!doctype html><html lang="ko"><meta charset=utf-8><title>Capture</title>
+<!-- 채집 미니게임: 함교에서 빛나는 신호에 다가가면 들어옴.
+     겹겹이 쌓인 바위 층을 레이저(왼쪽 클릭)로 깎아 결정을 드러내고, 결정 체력을 알맞게 깎은 뒤
+     집게 로봇(오른쪽 클릭)으로 잡는다. 너무 쏘면 결정이 깨지고, 덜 쏘면 빠져나간다.
+     레이저·집게는 함선 에너지를 쓰고, 캐치 실패는 에너지를 더 잃는다.
+     결과(얻은 금속·쓴 에너지)는 localStorage.capturePending에 남기고, 채굴반이 열릴 때 저장에 합친다. -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#02070d;color:#cefbff;font-family:monospace;overflow:hidden;user-select:none}
+main{position:absolute;inset:0;container-type:inline-size;overflow:hidden;cursor:none}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hud{position:absolute;pointer-events:none;color:#a4faff;text-shadow:0 0 6px #29cff4}
+#title{left:50%;top:3%;transform:translateX(-50%);text-align:center;font:bold 1.05cqw monospace;letter-spacing:.2em;width:30cqw}
+#title .bar{height:.6cqw;margin-top:.3cqw;border:1px solid #6fefff88;background:#02121e99;border-radius:3px;overflow:hidden}
+#title .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff6a3d,#ffd25e,#7ff6ff);transition:width .2s linear}
+#energy{left:5%;top:38%;width:11cqw;font:bold .85cqw monospace;letter-spacing:.12em}
+#energy .bar{height:.8cqw;margin:.3cqw 0;border:1px solid #6fefff88;background:#02121e99}
+#energy .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fc6e6,#bffcff);box-shadow:0 0 6px #29cff4}
+#energy.low{color:#ff8a6a}#energy.low .bar i{background:linear-gradient(90deg,#e6452f,#ffc4b6)}
+#energy b{font-size:1.4cqw;color:#eaffff}
+#help{left:50%;top:10.5%;transform:translateX(-50%);font-size:.72cqw;opacity:.6;white-space:nowrap}
+#sub{left:50%;top:15.5%;transform:translateX(-50%);width:max-content;max-width:40cqw;font:bold 1.05cqw sans-serif;color:#eaffff;background:#010a12c4;padding:.35cqw .9cqw;border-left:3px solid #ffc860;opacity:0;transition:opacity .25s;text-align:center;display:flex;gap:.6cqw;align-items:center}
+#sub.on{opacity:1}#sub b{color:#ffc860}
+#sub i{flex:none;width:2.6cqw;height:2.6cqw;border-radius:3px;border:1px solid #6fefff66;background:#0a1d2a url(reina-comm.png) 50% 28%/160% auto no-repeat}
+#gauge{right:5%;top:36%;width:11cqw;font:bold .85cqw monospace;letter-spacing:.12em;text-align:right}
+#gauge .bar{position:relative;height:1cqw;margin:.3cqw 0;border:1px solid #6fefff88;background:#02121e99}
+#gauge .bar i{display:block;height:100%;width:100%;background:#ffd25e}
+#gauge .bar u{position:absolute;top:-2px;bottom:-2px;border:2px solid #7dffb0;border-radius:2px;box-shadow:0 0 8px #3dff8a}
+#gauge small{display:block;opacity:.7;font-size:.7cqw}
+#end{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:30cqw;padding:1.6cqw 2.4cqw;text-align:center;background:#021422ee;border:1px solid #6fefffaa;border-radius:8px;box-shadow:0 0 2cqw #29cff455;font:bold 1.1cqw monospace;color:#eaffff;cursor:default}
+#end h2{margin:0 0 .6cqw;font-size:2.4cqw;letter-spacing:.15em}
+#end p{margin:.4cqw 0;opacity:.85}
+#end button{margin-top:1cqw;padding:.6cqw 1.6cqw;font:bold 1.1cqw monospace;letter-spacing:.12em;color:#021422;background:#7ff6ff;border:0;border-radius:4px;cursor:pointer}
+#end button:hover{filter:brightness(1.2)}
+#end[hidden]{display:none}
+</style>
+<main><canvas id="cv" width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
+<div class="hud" id="title"><span id="name">SIGNAL</span> · <span id="time">60</span>s<div class="bar"><i id="timeBar"></i></div></div>
+<div class="hud" id="help">LEFT CLICK: laser · RIGHT CLICK: claw</div>
+<div class="hud" id="sub"><i></i><span><b>REINA:</b> <span id="line"></span></span></div>
+<div class="hud" id="energy">⚡ ENERGY<div class="bar"><i id="eBar"></i></div><b id="eNum">0</b></div>
+<div class="hud" id="gauge" hidden>CRYSTAL<div class="bar"><u id="zone"></u><i id="cBar"></i></div><small>GREEN = CATCH</small></div>
+<div id="end" hidden><h2 id="endTitle"></h2><p id="endText"></p><p id="endReward"></p><button id="back">BACK TO BRIDGE ›</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const cv=$('cv'),ctx=cv.getContext('2d'),W=1600,H=739
+const rnd=(a,b)=>a+Math.random()*(b-a)
+// ── 신호 종류: 이름 · 결정 금속(정제실 금속 번호) · 색 · 결정 체력 · 값 ──
+const KINDS={
+ shard:{name:'PLANET SHARD',k:4,glow:'#6ff6ff',core:'#d9ffff',hp:100,value:160000},
+ isle:{name:'SPACE ISLE',k:3,glow:'#ffcf6a',core:'#fff3c8',hp:120,value:120000},
+ wreck:{name:'OLD WRECK',k:5,glow:'#c493ff',core:'#f1e4ff',hp:90,value:220000},
+}
+const kindKey=new URLSearchParams(location.search).get('k'),K=KINDS[kindKey]||KINDS.shard
+$('name').textContent=K.name
+// ── 함선 에너지: 정제실 ⚡ ENERGY(저장의 power)에서 아직 반영 안 된 사용량을 뺀 값. 너무 적으면 비상 예비 300 ──
+const save=JSON.parse(localStorage.voyage1||'{}'),pending=JSON.parse(localStorage.capturePending||'{"energy":0,"metals":[]}')
+const shipPower=Math.max(0,(save.power??0)-pending.energy)
+let energy=Math.max(shipPower,300),used=0
+const COST={laser:14,claw:40,miss:70}   // 레이저 초당 · 집게 한 번 · 캐치 실패 추가
+// ── 물체: 둥근 덩어리를 칸으로 나누고, 칸마다 3겹(겉껍질 · 중간층 · 속층) ──
+const OX=800,OY=330,R=215,CELL=24
+const LAYER=[{hp:5,col:[92,96,104]},{hp:9,col:[64,58,62]},{hp:14,col:[34,44,58]}]
+const cells=[]
+const wob=Array.from({length:7},()=>[rnd(0,7),rnd(.02,.07)])
+const edge=a=>R*(1+wob.reduce((s,[p,m],i)=>s+Math.sin(a*(i+2)+p)*m,0))
+for(let y=OY-R*1.3;y<OY+R*1.3;y+=CELL)for(let x=OX-R*1.3;x<OX+R*1.3;x+=CELL){
+ const cx=x+CELL/2,cy=y+CELL/2,d=Math.hypot(cx-OX,cy-OY),a=Math.atan2(cy-OY,cx-OX)
+ if(d>edge(a))continue
+ const depth=d/edge(a)   // 0 가운데 ~ 1 가장자리
+ // 가장자리는 겉껍질만 얇게, 가운데로 갈수록 세 겹 모두
+ const layers=depth>.86?[0]:depth>.62?[0,1]:[0,1,2]
+ // 빛: 왼쪽 위에서 비춤 + 가장자리는 어둡게(둥근 덩어리처럼)
+ const light=1+.38*(-(cx-OX)-(cy-OY))/(R*1.5)-.35*depth*depth
+ cells.push({x:cx+rnd(-4,4),y:cy+rnd(-4,4),stack:layers.map(l=>({l,hp:LAYER[l].hp*rnd(.8,1.25)})),shade:rnd(-10,10),light,crack:0,flash:0,seed:Math.random()})
+}
+// 결정: 가운데 쪽 어딘가에 숨어 있음
+const ca=rnd(0,7),cd=rnd(0,R*.35)
+const crystal={x:OX+Math.cos(ca)*cd,y:OY+Math.sin(ca)*cd,r:30,hp:K.hp,max:K.hp,hitAt:-9,state:'hidden',jitter:0,rot:rnd(0,7)}
+const covering=cells.filter(c=>Math.hypot(c.x-crystal.x,c.y-crystal.y)<crystal.r+CELL*.45)
+const exposed=()=>covering.every(c=>!c.stack.length)
+// 잡기 좋은 체력 구간(%)
+const ZONE=[12,34]
+const zoneOf=p=>p<=0?'broken':p<ZONE[0]?'weak':p<=ZONE[1]?'good':p<=55?'fair':'strong'
+const CHANCE={weak:1,good:.95,fair:.5,strong:.08}
+$('zone').style.left=ZONE[0]+'%';$('zone').style.width=(ZONE[1]-ZONE[0])+'%'
+// ── 입력 ──
+const aim={x:OX,y:OY+120}
+let firing=false
+const toCanvas=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+addEventListener('mousemove',e=>Object.assign(aim,toCanvas(e)))
+addEventListener('mousedown',e=>{if(over)return;Object.assign(aim,toCanvas(e));if(e.button===0)firing=true;if(e.button===2)launch()})
+addEventListener('mouseup',e=>{if(e.button===0)firing=false})
+addEventListener('contextmenu',e=>e.preventDefault())
+addEventListener('blur',()=>firing=false)
+// 터치: 한 손가락 = 레이저, 두 손가락 탭 = 집게
+addEventListener('touchstart',e=>{if(over)return;const t=e.touches[0];Object.assign(aim,toCanvas(t));if(e.touches.length>1){firing=false;launch()}else firing=true;e.preventDefault()},{passive:false})
+addEventListener('touchmove',e=>{Object.assign(aim,toCanvas(e.touches[0]));e.preventDefault()},{passive:false})
+addEventListener('touchend',()=>firing=false)
+// ── 레이나 한마디 ──
+let subTimer
+function say(text,sec=3){$('line').textContent=text;$('sub').classList.add('on');clearTimeout(subTimer);subTimer=setTimeout(()=>$('sub').classList.remove('on'),sec*1000)}
+setTimeout(()=>say('Cut the rock with the laser. Find the crystal!',4),500)
+// ── 효과 ──
+const sparks=[],chips=[]
+function burst(x,y,col,n=8,v=180){for(let i=0;i<n;i++){const a=rnd(0,7),s=rnd(30,v);sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rnd(.2,.5),max:.5,c:col,s:rnd(1.5,3.5)})}}
+function chip(c,l){const [r,g,b]=LAYER[l].col;for(let i=0;i<4;i++){const a=rnd(0,7),s=rnd(60,240);chips.push({x:c.x+rnd(-6,6),y:c.y+rnd(-6,6),vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,rot:rnd(0,7),vr:rnd(-8,8),sz:rnd(4,9),life:rnd(.6,1.1),col:`rgb(${r+30},${g+30},${b+30})`})}}
+// ── 집게 로봇 ──
+// 조종석 아래 가운데에서 케이블을 끌고 날아가 손가락 3개로 움켜쥠
+const BASE={x:800,y:760}
+const claw={state:'home',t:0,x:BASE.x,y:BASE.y,tx:0,ty:0,open:1,hold:false,result:null}
+function launch(){
+ if(over||claw.state!=='home')return
+ if(energy<COST.claw){say('Not enough energy for the claw!',2.5);return}
+ spend(COST.claw)
+ claw.state='out';claw.t=0;claw.tx=aim.x;claw.ty=aim.y;claw.hold=false;claw.result=null
+}
+function resolveGrab(){
+ // 집게 끝이 결정에 닿았나
+ const onCrystal=crystal.state!=='broken'&&Math.hypot(claw.tx-crystal.x,claw.ty-crystal.y)<crystal.r+26
+ if(!onCrystal){claw.result='empty';say('Nothing there. Aim the claw at the crystal.',2.5);return}
+ if(!exposed()){claw.result='blocked';burst(claw.tx,claw.ty,'#d9c9b0',10);say('Rock in the way! Clear around it first.',2.8);return}
+ const p=crystal.hp/crystal.max*100,z=zoneOf(p)
+ if(Math.random()<CHANCE[z]){claw.result='caught';claw.hold=true;crystal.state='held';say(z==='good'?'Perfect grip! Pulling it in!':'Got it! Pulling it in!',2.5)}
+ else{
+  claw.result='slip';spend(COST.miss);crystal.jitter=.6;burst(crystal.x,crystal.y,K.glow,18,260)
+  crystal.hp=Math.min(crystal.max,crystal.hp+crystal.max*.08)   // 버둥대며 조금 회복
+  say(z==='strong'?'It is too strong! Weaken it more.':'It slipped out! Try again.',2.8)
+ }
+}
+// ── 에너지 ──
+function spend(n){const v=Math.min(energy,n);energy-=v;used+=v}
+// ── 끝 ──
+let over=false,timeLeft=60,startAt=performance.now()
+function finish(win,title,text){
+ if(over)return;over=true;firing=false
+ const p=Math.round(crystal.hp/crystal.max*100)
+ let reward=''
+ const out={energy:pending.energy+Math.round(used),metals:pending.metals}
+ if(win){
+  const grade=p>=18&&p<=30?'S':p>=12&&p<=34?'A':p<=45?'B':'C'
+  const mul={S:1.5,A:1.15,B:.8,C:.5}[grade]
+  const value=Math.round(K.value*mul)
+  out.metals=[...out.metals,{k:K.k,n:1,grade,remaining:1,multiplier:1,value,capture:kindKey||'shard'}]
+  reward='Crystal grade '+grade+' · +'+value.toLocaleString()+' CR (sell at REFINE)'
+ }
+ localStorage.capturePending=JSON.stringify(out)
+ $('endTitle').textContent=title;$('endTitle').style.color=win?'#7dffb0':'#ff8a6a'
+ $('endText').textContent=text+' · Energy used: '+Math.round(used)
+ $('endReward').textContent=reward
+ $('end').hidden=false
+}
+$('back').onclick=()=>location.href='bridge.html'
+// ── 그리기 도우미 ──
+const bg=new Image();bg.src='space-bg.png'
+function rockCell(c){
+ const top=c.stack[c.stack.length-1];if(!top)return
+ const L=LAYER[top.l],[r,g,b]=L.col,s=c.shade,dmg=1-top.hp/(L.hp*1.25)
+ const k=c.flash>0?60:0,m=c.light*(top.l===0?1:top.l===1?.85:.75)
+ const col=v=>Math.max(0,Math.min(255,Math.round(v*m+s+k)))
+ ctx.fillStyle=`rgb(${col(r)},${col(g)},${col(b)})`
+ const h=CELL/2*1.32
+ ctx.beginPath()   // 살짝 울퉁불퉁한 칸
+ for(let i=0;i<6;i++){const a=i/6*Math.PI*2+c.seed*2,rr=h*(1.05+Math.sin(c.seed*40+i*2.3)*.12);ctx.lineTo(c.x+Math.cos(a)*rr,c.y+Math.sin(a)*rr)}
+ ctx.fill()
+ // 층 표시: 아래에 남은 겹 수만큼 테두리가 두꺼워 보임
+ if(top.l===2){ctx.strokeStyle=K.glow+'33';ctx.lineWidth=1;ctx.stroke()}
+ if(dmg>.25){ctx.strokeStyle='#0008';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(c.x-h*.6,c.y-h*.2);ctx.lineTo(c.x,c.y+h*.1);ctx.lineTo(c.x+h*.5,c.y-h*.5);if(dmg>.6){ctx.moveTo(c.x,c.y+h*.1);ctx.lineTo(c.x-h*.1,c.y+h*.7)}ctx.stroke()}
+}
+function drawCrystal(x,y,scale,t){
+ const p=crystal.hp/crystal.max,z=zoneOf(p*100)
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale)
+ if(crystal.jitter>0)ctx.translate(rnd(-4,4)*crystal.jitter*3,rnd(-4,4)*crystal.jitter*3)
+ // 빛
+ const pulse=.75+.25*Math.sin(t*(z==='strong'?9:4))
+ let g=ctx.createRadialGradient(0,0,4,0,0,crystal.r*2.6);g.addColorStop(0,K.glow+'aa');g.addColorStop(1,K.glow+'00')
+ ctx.globalAlpha=pulse;ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,crystal.r*2.6,0,7);ctx.fill();ctx.globalAlpha=1
+ // 결정 기둥 5개
+ ctx.rotate(crystal.rot)
+ for(let i=0;i<5;i++){
+  ctx.save();ctx.rotate(i/5*Math.PI*2+Math.sin(i*3)*.3)
+  const len=crystal.r*(.9+((i*7)%5)*.12),w=crystal.r*.34
+  g=ctx.createLinearGradient(0,0,len,0);g.addColorStop(0,K.core);g.addColorStop(1,K.glow)
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,-w);ctx.lineTo(len*.8,-w*.7);ctx.lineTo(len,0);ctx.lineTo(len*.8,w*.7);ctx.lineTo(0,w);ctx.closePath();ctx.fill()
+  ctx.strokeStyle='#ffffff88';ctx.lineWidth=1;ctx.stroke()
+  ctx.restore()
+ }
+ // 금 간 정도: 체력이 낮을수록 금이 많음
+ const cracks=Math.floor((1-p)*7)
+ ctx.strokeStyle='#1a0d0dcc';ctx.lineWidth=1.6
+ for(let i=0;i<cracks;i++){const a=i*2.1;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*crystal.r*.5,Math.sin(a)*crystal.r*.5);ctx.lineTo(Math.cos(a+.4)*crystal.r*.9,Math.sin(a+.4)*crystal.r*.9);ctx.stroke()}
+ ctx.restore()
+}
+function drawClaw(t){
+ if(claw.state==='home')return
+ const hx=claw.x,hy=claw.y,ang=Math.atan2(hy-BASE.y,hx-BASE.x)
+ // 케이블: 마디가 있는 금속 줄 (살짝 휘어짐)
+ const sag=Math.min(60,Math.hypot(hx-BASE.x,hy-BASE.y)*.12)
+ const mx=(hx+BASE.x)/2+Math.cos(ang+Math.PI/2)*sag,my=(hy+BASE.y)/2+Math.sin(ang+Math.PI/2)*sag
+ ctx.save()
+ ctx.lineCap='round'
+ ctx.strokeStyle='#1b232b';ctx.lineWidth=12;ctx.beginPath();ctx.moveTo(BASE.x,BASE.y);ctx.quadraticCurveTo(mx,my,hx,hy);ctx.stroke()
+ ctx.strokeStyle='#56636e';ctx.lineWidth=7;ctx.setLineDash([9,5]);ctx.lineDashOffset=-t*60;ctx.stroke();ctx.setLineDash([])
+ ctx.strokeStyle='#6ff6ff';ctx.globalAlpha=.55;ctx.lineWidth=1.5;ctx.stroke();ctx.globalAlpha=1
+ // 손: 육각 몸통 + 손가락 3개(마디 2개씩). open 1 = 활짝, 0 = 꽉 쥠
+ ctx.translate(hx,hy);ctx.rotate(ang+Math.PI/2);ctx.scale(1.8,1.8)
+ const o=claw.open
+ for(const side of [-1,0,1]){
+  ctx.save();ctx.rotate(side*.42+Math.PI)   // 손가락은 앞(목표 쪽)을 향함
+  const spread=(side?side*.5:0)*o-(side?side*.25:0)*(1-o)
+  ctx.rotate(spread)
+  // 첫 마디
+  ctx.fillStyle='#3a454f';ctx.strokeStyle='#8fa3b1';ctx.lineWidth=1.2
+  ctx.beginPath();ctx.roundRect(-5,8,10,30,3);ctx.fill();ctx.stroke()
+  ctx.translate(0,38);ctx.rotate(-(side?side*.9:0)*(1-o)*.9-(side?0:0))
+  // 둘째 마디(끝이 안으로 굽음)
+  ctx.rotate((side?-side:0)*(.5-o*.4))
+  ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(5,0);ctx.lineTo(3,24);ctx.lineTo(-2,30);ctx.closePath();ctx.fill();ctx.stroke()
+  ctx.fillStyle='#ffb057';ctx.beginPath();ctx.arc(0,2,2.2,0,7);ctx.fill()
+  ctx.restore()
+ }
+ ctx.fillStyle='#2b343c';ctx.strokeStyle='#9fb3c1';ctx.lineWidth=2
+ ctx.beginPath();for(let i=0;i<6;i++){const a=i/6*Math.PI*2;ctx.lineTo(Math.cos(a)*17,Math.sin(a)*17)}ctx.closePath();ctx.fill();ctx.stroke()
+ ctx.fillStyle=claw.result==='caught'?'#7dffb0':claw.result&&claw.result!=='caught'?'#ff6a4a':'#6ff6ff'
+ ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(0,0,6,0,7);ctx.fill()
+ ctx.restore()
+}
+// ── 진행 ──
+let last=performance.now(),idleHit=0
+function frame(now){
+ requestAnimationFrame(frame)
+ const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000
+ if(!over){
+  timeLeft=Math.max(0,60-(now-startAt)/1000)
+  if(timeLeft<=0)finish(false,'DRIFTED AWAY','It floated out of reach.')
+ }
+ // 레이저
+ let beam=null
+ if(firing&&!over&&claw.state==='home'){
+  if(energy<=0){if(!over)finish(false,'OUT OF ENERGY','No power left for the laser.')}
+  else{
+   spend(COST.laser*dt);beam={x:aim.x,y:aim.y}
+   const dmg=24*dt
+   const onCrystal=crystal.state==='free'&&Math.hypot(aim.x-crystal.x,aim.y-crystal.y)<crystal.r
+   // 결정 위 칸이 다 비어 있으면 결정에 직접 맞음
+   const target=cells.filter(c=>c.stack.length&&Math.hypot(c.x-aim.x,c.y-aim.y)<CELL*.75).sort((a,b)=>Math.hypot(a.x-aim.x,a.y-aim.y)-Math.hypot(b.x-aim.x,b.y-aim.y))[0]
+   if(target){
+    const top=target.stack[target.stack.length-1]
+    top.hp-=dmg;target.flash=.05
+    if(Math.random()<.5)burst(aim.x,aim.y,'#ffd9a0',2,120)
+    // 옆 칸도 조금
+    for(const c of cells)if(c!==target&&c.stack.length&&Math.hypot(c.x-target.x,c.y-target.y)<CELL*1.2)c.stack[c.stack.length-1].hp-=dmg*.25
+    for(const c of cells)while(c.stack.length&&c.stack[c.stack.length-1].hp<=0){chip(c,c.stack[c.stack.length-1].l);c.stack.pop()}
+   }else if(onCrystal||crystal.state==='free'&&Math.hypot(aim.x-crystal.x,aim.y-crystal.y)<crystal.r){
+    crystal.hp-=26*dt;crystal.hitAt=t;crystal.jitter=Math.max(crystal.jitter,.15)
+    if(Math.random()<.6)burst(aim.x,aim.y,K.glow,2,160)
+    if(crystal.hp<=0){crystal.hp=0;crystal.state='broken';burst(crystal.x,crystal.y,K.glow,60,420);burst(crystal.x,crystal.y,'#ffffff',20,300)
+     say('Oh no! Too much laser. It shattered!',3);setTimeout(()=>finish(false,'SHATTERED','Too much laser broke the crystal.'),1400)}
+   }
+  }
+ }
+ // 결정 상태
+ if(crystal.state==='hidden'&&covering.some(c=>!c.stack.length)){crystal.state='free';say('I see it! Weaken it to the green zone, then RIGHT CLICK!',4)}
+ if(crystal.state==='free'){
+  if(t-crystal.hitAt>1)crystal.hp=Math.min(crystal.max,crystal.hp+crystal.max*.035*dt)   // 가만두면 다시 단단해짐
+  crystal.jitter=Math.max(0,crystal.jitter-dt*1.5)
+ }
+ // 집게
+ if(claw.state!=='home'){
+  claw.t+=dt
+  if(claw.state==='out'){
+   const k=Math.min(1,claw.t/.45),e=1-(1-k)**3
+   claw.x=BASE.x+(claw.tx-BASE.x)*e;claw.y=BASE.y+(claw.ty-BASE.y)*e;claw.open=1
+   if(k>=1){claw.state='grab';claw.t=0}
+  }else if(claw.state==='grab'){
+   claw.open=Math.max(claw.result&&claw.result!=='caught'?.35:0,1-claw.t/.25)
+   if(claw.t>.28&&!claw.result)resolveGrab()
+   if(claw.result&&claw.result!=='caught'&&claw.t>.5)claw.open=Math.min(1,(claw.t-.5)/.15)   // 빠져나가면 손이 다시 벌어짐
+   if(claw.t>.75){claw.state='back';claw.t=0;claw.sx=claw.x;claw.sy=claw.y}
+  }else if(claw.state==='back'){
+   const k=Math.min(1,claw.t/(claw.hold?.9:.5)),e=k*k
+   claw.x=claw.sx+(BASE.x-claw.sx)*e;claw.y=claw.sy+(BASE.y-claw.sy)*e
+   if(claw.hold){crystal.x=claw.x+Math.cos(Math.atan2(claw.y-BASE.y,claw.x-BASE.x))*30;crystal.y=claw.y+Math.sin(Math.atan2(claw.y-BASE.y,claw.x-BASE.x))*30}
+   if(k>=1){claw.state='home';if(claw.hold)finish(true,'CAUGHT!','The crystal is in the cargo hold.')}
+  }
+ }
+ // ── 그리기 ──
+ ctx.clearRect(0,0,W,H)
+ if(bg.complete&&bg.naturalWidth)ctx.drawImage(bg,0,0,W,H)
+ else{ctx.fillStyle='#02070d';ctx.fillRect(0,0,W,H)}
+ // 물체 뒤 빛
+ let g=ctx.createRadialGradient(OX,OY,R*.3,OX,OY,R*1.6);g.addColorStop(0,K.glow+'30');g.addColorStop(1,K.glow+'00')
+ ctx.fillStyle=g;ctx.fillRect(OX-R*1.6,OY-R*1.6,R*3.2,R*3.2)
+ // 결정(바위 뒤에 있음, 바위가 깎이면 보임)
+ if(crystal.state!=='broken'&&crystal.state!=='held')drawCrystal(crystal.x,crystal.y,1,t)
+ // 바위 칸
+ const bob=Math.sin(t*.8)*1.2
+ ctx.save();ctx.translate(0,bob)
+ // 칸을 겹 순서대로(바깥 겹이 위에) 그려 층이 쌓인 것처럼 보이게
+ for(const l of [2,1,0])for(const c of cells){if(l===0)c.flash=Math.max(0,c.flash-dt);const top=c.stack[c.stack.length-1];if(top&&top.l===l)rockCell(c)}
+ ctx.restore()
+ // 속층 사이로 결정 빛이 새어 나옴
+ if(crystal.state==='hidden'){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.18+.08*Math.sin(t*3)
+  g=ctx.createRadialGradient(crystal.x,crystal.y,0,crystal.x,crystal.y,crystal.r*2);g.addColorStop(0,K.glow);g.addColorStop(1,K.glow+'00')
+  ctx.fillStyle=g;ctx.fillRect(crystal.x-80,crystal.y-80,160,160);ctx.restore()}
+ if(crystal.state==='held')drawCrystal(crystal.x,crystal.y,.8,t)
+ // 레이저: 앞 유리 좌우 아래 모서리에서
+ if(beam){
+  ctx.save();ctx.globalCompositeOperation='lighter'
+  for(const gx of [69,1530]){
+   for(const [w,c] of [[14,'#1fb8ff44'],[6,'#7ff6ffcc'],[2,'#ffffff']]){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(gx,603);ctx.lineTo(beam.x,beam.y);ctx.stroke()}
+   ctx.fillStyle='#bff8ff';ctx.beginPath();ctx.arc(gx,603,12,0,7);ctx.fill()
+  }
+  g=ctx.createRadialGradient(beam.x,beam.y,0,beam.x,beam.y,26);g.addColorStop(0,'#ffffff');g.addColorStop(1,'#7ff6ff00')
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(beam.x,beam.y,26,0,7);ctx.fill()
+  ctx.restore()
+ }
+ // 파편
+ for(let i=chips.length-1;i>=0;i--){const p=chips[i];p.life-=dt;if(p.life<=0){chips.splice(i,1);continue}
+  p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.98;p.vy*=.98;p.rot+=p.vr*dt
+  ctx.save();ctx.globalAlpha=Math.min(1,p.life*2);ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.fillStyle=p.col;ctx.fillRect(-p.sz/2,-p.sz/2,p.sz,p.sz*.7);ctx.restore()}
+ ctx.save();ctx.globalCompositeOperation='lighter'
+ for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=dt;if(p.life<=0){sparks.splice(i,1);continue}
+  p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.95;p.vy*=.95;ctx.globalAlpha=Math.min(1,p.life/p.max*1.5);ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.s,p.s)}
+ ctx.restore()
+ drawClaw(t)
+ // 조준점
+ if(!over){
+  const onC=crystal.state==='free'&&Math.hypot(aim.x-crystal.x,aim.y-crystal.y)<crystal.r+20
+  ctx.save();ctx.strokeStyle=onC?'#7dffb0':'#6fefff';ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=10;ctx.lineWidth=2.2;ctx.globalAlpha=.9
+  ctx.beginPath();ctx.arc(aim.x,aim.y,22,0,7);ctx.stroke();ctx.beginPath();ctx.arc(aim.x,aim.y,3,0,7);ctx.stroke()
+  for(const a of [0,1.57,3.14,4.71]){ctx.beginPath();ctx.moveTo(aim.x+Math.cos(a)*12,aim.y+Math.sin(a)*12);ctx.lineTo(aim.x+Math.cos(a)*30,aim.y+Math.sin(a)*30);ctx.stroke()}
+  ctx.restore()
+ }
+ // ── HUD ──
+ $('time').textContent=Math.ceil(timeLeft);$('timeBar').style.width=timeLeft/60*100+'%'
+ $('eBar').style.width=Math.min(100,energy/10)+'%';$('eNum').textContent=Math.round(energy)
+ $('energy').classList.toggle('low',energy<150)
+ const showG=crystal.state==='free'||crystal.state==='held'
+ $('gauge').hidden=!showG
+ if(showG){const p=crystal.hp/crystal.max*100,z=zoneOf(p);$('cBar').style.width=p+'%';$('cBar').style.background=z==='good'?'#7dffb0':z==='weak'?'#ff8a6a':'#ffd25e'}
+}
+requestAnimationFrame(frame)
+window.__cap={crystal,cells,covering,claw,get energy(){return energy},finish}
+</script></html>

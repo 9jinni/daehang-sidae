@@ -1407,6 +1407,10 @@ if(resume()){
  newDrops=belts.flatMap((col,beltIdx)=>col.map((_,rowIdx)=>({beltIdx,rowIdx,delay:0})))
  dockShip()
 }else initGame()
+// 채집 미니게임(capture.html)에서 얻은 결정과 쓴 에너지를 저장에 합침
+;(()=>{try{const c=JSON.parse(localStorage.capturePending||'null');if(!c)return
+ metals.push(...(c.metals||[]));power=Math.max(0,power-(c.energy||0))
+ localStorage.removeItem('capturePending');persist();renderSell?.()}catch{}})()
 // 함교 "정제실" 버튼: salvage-board.html#refinery 로 오면 입항 연출을 건너뛰고 정제실을 바로 연다
 if(location.hash==='#refinery'){
  history.replaceState(null,'',location.pathname+location.search)
