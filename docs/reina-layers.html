@@ -502,6 +502,8 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 useSet('default'); addEventListener('resize', fit); fit(); setState(0);
+// 통신창(#radio)은 부모 화면 배치가 바뀌어도 resize가 안 올 때가 있어(정제실 진입 등) 크기를 계속 보고 다시 맞춤
+if(location.hash==='#radio'){let pw=0,ph=0;setInterval(()=>{if(innerWidth!==pw||innerHeight!==ph){pw=innerWidth;ph=innerHeight;fit()}},250)}
 requestAnimationFrame(frame);
 window.setState = setState;window.say=say;
 addEventListener('message',e=>{const m=e.data&&e.data.reina;if(!m)return;if(m[0]==='setState')setState(m[1]);else if(m[0]==='say')say(m[1])});
