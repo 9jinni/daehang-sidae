@@ -342,7 +342,7 @@ function addDeco(cls, txt, fx, fy, delay){ const d = document.createElement('div
 function placeDeco(){ const r = cv.getBoundingClientRect(); for (const d of decos){ d.style.left = (+d.dataset.fx) * r.width + 'px'; d.style.top = (+d.dataset.fy) * r.height + 'px'; } }
 function fit(){ const st = $('stage'), s = Math.min((st.clientWidth - 40) / W, (st.clientHeight - 40) / H), dpr = Math.min(2, devicePixelRatio);
   if(location.hash==='#radio'){
-    const w=Math.max(innerWidth,innerHeight*.79);
+    const w=Math.max(innerHeight*.79,Math.min(innerWidth,innerHeight*.95));  // 넓고 낮은 창에서는 얼굴만 크게 나오지 않게 상반신까지 보이도록
     cv.style.width=w+'px';cv.style.height=w*2+'px';cv.width=Math.round(w*1.6);cv.height=cv.width*2;gl.viewport(0,0,cv.width,cv.height);return
   }
   cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; cv.width = Math.round(W * s * dpr); cv.height = Math.round(H * s * dpr); gl.viewport(0, 0, cv.width, cv.height); placeDeco(); }
