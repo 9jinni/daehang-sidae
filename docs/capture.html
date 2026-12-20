@@ -16,6 +16,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 #title{left:50%;top:3%;transform:translateX(-50%);text-align:center;font:bold 1.05cqw monospace;letter-spacing:.2em;width:30cqw}
 #title .bar{height:.6cqw;margin-top:.3cqw;border:1px solid #6fefff88;background:#02121e99;border-radius:3px;overflow:hidden}
 #title .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff6a3d,#ffd25e,#7ff6ff);transition:width .2s linear}
+#shots{left:5%;top:56%;width:12cqw;font:bold .85cqw monospace;letter-spacing:.12em}
+#shots b{display:block;font-size:1.5cqw;letter-spacing:.15em;color:#eaffff}#shots.none b{color:#ff8a6a}
 #energy{left:5%;top:38%;width:11cqw;font:bold .85cqw monospace;letter-spacing:.12em}
 #energy .bar{height:.8cqw;margin:.3cqw 0;border:1px solid #6fefff88;background:#02121e99}
 #energy .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fc6e6,#bffcff);box-shadow:0 0 6px #29cff4}
@@ -40,8 +42,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 </style>
 <main><canvas id="cv" width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
 <div class="hud" id="title"><span id="name">SIGNAL</span> · <span id="time">60</span>s<div class="bar"><i id="timeBar"></i></div></div>
-<div class="hud" id="help">LEFT: laser (hit ◇ crack points) · RIGHT: claw · keep heat off the crystal</div>
+<div class="hud" id="help">CLICK: shoot (◇ = big break · GAS = boom) · HOLD on crystal: weaken · RIGHT: claw</div>
 <div class="hud" id="sub"><i></i><span><b>REINA:</b> <span id="line"></span></span></div>
+<div class="hud" id="shots">SHOTS<b id="shotDots"></b></div>
 <div class="hud" id="energy">⚡ ENERGY<div class="bar"><i id="eBar"></i></div><b id="eNum">0</b></div>
 <div class="hud" id="gauge"><span id="gName">CRYSTAL</span><div class="bar"><u id="zone"></u><i id="cBar"></i></div><small>GREEN = CATCH</small></div>
 <div id="end" hidden><h2 id="endTitle"></h2><p id="endText"></p><p id="endReward"></p><button id="back">BACK TO BRIDGE ›</button></div>
@@ -138,19 +141,20 @@ function shatter(){
  say('Oh no! Too much heat. It shattered!',3);setTimeout(()=>finish(false,'SHATTERED','Too much laser heat broke the crystal.'),1400)
 }
 // 한 겹 떼어내기. v가 있으면 덩어리째 날아가는 판, 없으면 부스러기
+let chain=0,combo=0,shots=0,shotFx=0,shotAt={x:0,y:0},outSaid=false
 function popLayer(c,hk,v){
  const it=c.stack.pop();if(!it)return
  if(v)slabs.push({x:c.x,y:c.y,vx:v.x+rnd(-18,18),vy:v.y+rnd(-18,18),rot:0,vr:v.r+rnd(-.3,.3),life:1.4,it,c})
  else chip(c,it.l)
  heat(hk*heatAt(c.x,c.y))
- if(it.gas)setTimeout(()=>explode(c),90)
+ if(it.gas){chain++;setTimeout(()=>{chain--;explode(c)},90)}
 }
 function breakChunk(ch){
  const a=Math.atan2(ch.cy-OY,ch.cx-OX),v={x:Math.cos(a)*150,y:Math.sin(a)*150,r:rnd(-.8,.8)}
  const nx=ch.node.x,ny=ch.node.y
- for(const c of ch.cells)if(c.stack.length&&!topOf(c).alloy)popLayer(c,3,v)
+ for(const c of ch.cells)while(c.stack.length&&!topOf(c).alloy)popLayer(c,.55,v)   // 한 발에 덩어리 전체가 떨어짐
  shake=Math.max(shake,.3);burst(nx,ny,'#bff4ff',30,320)
- if(!chunkSaid){chunkSaid=true;say(LV===0?'Nice! Step 2: Keep breaking ◇ points until you see the crystal.':'Nice! The crack split a whole chunk!',3.5)}
+ if(!chunkSaid){chunkSaid=true;say(LV===0?'Nice! Step 2: Break the ◇ chunks over the crystal. Shots are limited!':'Nice! The crack split a whole chunk!',3.5)}
  pickNode(ch)
 }
 function explode(c){
@@ -158,6 +162,9 @@ function explode(c){
  burst(c.x,c.y,'#ff9a3d',40,420);burst(c.x,c.y,'#fff1c0',14,260);rings.push({x:c.x,y:c.y,r:10,life:.5});shake=Math.max(shake,.6)
  for(const n of cells){if(n===c||!n.stack.length)continue;const d=Math.hypot(n.x-c.x,n.y-c.y);if(d>68)continue
   if(topOf(n).alloy){n.alloyGroup&&dropAlloy(n.alloyGroup);continue}
+  if(n.chunk.node===n){chain++;setTimeout(()=>{chain--;if(n.chunk.node===n&&!over){combo++;breakChunk(n.chunk)}},160);continue}   // 약점에 닿음 → 덩어리 연쇄
+  const gi=n.stack.findIndex(i=>i.gas)
+  if(gi>=0){n.stack.splice(gi,1);chain++;setTimeout(()=>{chain--;combo++;explode(n)},160);continue}   // 옆 가스 → 연쇄 폭발
   const a=Math.atan2(n.y-c.y,n.x-c.x),v={x:Math.cos(a)*260,y:Math.sin(a)*260,r:rnd(-3,3)}
   for(let k=d<42?2:1;k>0&&n.stack.length&&!topOf(n).alloy;k--)popLayer(n,1.5,v)}
  heat(50*Math.max(0,1-Math.hypot(c.x-crystal.x,c.y-crystal.y)/170))
@@ -169,6 +176,7 @@ function dropAlloy(g){
  for(const c of g.cells)if(c.stack.length&&topOf(c).alloy){const a=Math.atan2(c.y-OY,c.x-OX);popLayer(c,0,{x:Math.cos(a)*120,y:Math.sin(a)*120+40,r:.4})}
  say('The alloy plate came loose!',2.2);chunks.forEach(pickNode)
 }
+shots=new Set(covering.map(c=>c.chunk)).size+[4,3,2][LV]+(alloyGroups.length?1:0)
 // 시작 스캔 3초: 가스·결정 위치를 잠깐 보여 줌
 const SCAN=3;let scanT=0
 // 잡기 좋은 체력 구간(%)
@@ -181,19 +189,41 @@ const aim={x:OX,y:OY+120}
 let firing=false
 const toCanvas=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
 addEventListener('mousemove',e=>Object.assign(aim,toCanvas(e)))
-addEventListener('mousedown',e=>{if(over)return;Object.assign(aim,toCanvas(e));if(e.button===0)firing=true;if(e.button===2)launch()})
+addEventListener('mousedown',e=>{if(over)return;Object.assign(aim,toCanvas(e));if(e.button===0)pressLeft();if(e.button===2)launch()})
 addEventListener('mouseup',e=>{if(e.button===0)firing=false})
 addEventListener('contextmenu',e=>e.preventDefault())
 addEventListener('blur',()=>firing=false)
 // 터치: 한 손가락 = 레이저, 두 손가락 탭 = 집게
-addEventListener('touchstart',e=>{if(over)return;const t=e.touches[0];Object.assign(aim,toCanvas(t));if(e.touches.length>1){firing=false;launch()}else firing=true;e.preventDefault()},{passive:false})
+addEventListener('touchstart',e=>{if(over)return;const t=e.touches[0];Object.assign(aim,toCanvas(t));if(e.touches.length>1){firing=false;launch()}else pressLeft();e.preventDefault()},{passive:false})
 addEventListener('touchmove',e=>{Object.assign(aim,toCanvas(e.touches[0]));e.preventDefault()},{passive:false})
 addEventListener('touchend',()=>firing=false)
+const cellAt=p=>cells.filter(c=>c.stack.length&&Math.hypot(c.x-p.x,c.y-p.y)<CELL*.75).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0]
+const onCrystalOpen=()=>crystal.state==='free'&&Math.hypot(aim.x-crystal.x,aim.y-crystal.y)<crystal.r&&!cellAt(aim)
+function pressLeft(){
+ if(scanT<SCAN||claw.state!=='home')return
+ if(onCrystalOpen()){firing=true;return}
+ shoot()
+}
+// 한 발: ◇ 약점 = 덩어리 통째로, 가스 = 폭발(연쇄), 그냥 바위 = 칸 하나, 합금 = 튕김(낭비)
+function shoot(){
+ if(shots<=0){say('No shots left!',2);return}
+ shots--;spend(8);shotFx=.14;shotAt={x:aim.x,y:aim.y};combo=0
+ const ch=chunks.find(ch=>ch.node&&ch.node.stack.length&&Math.hypot(ch.node.x-aim.x,ch.node.y-aim.y)<22)
+ if(ch){breakChunk(ch);return}
+ const c=cellAt(aim)
+ if(!c){burst(aim.x,aim.y,'#7ff6ff',6,120);say('Missed! That shot hit nothing.',2);return}
+ if(topOf(c).alloy){burst(aim.x,aim.y,'#e8eef5',14,300);say('Alloy plate! The shot bounced. Wasted.',2.5);return}
+ burst(aim.x,aim.y,'#ffd9a0',10,200)
+ if(topOf(c).gas){popLayer(c,1);return}
+ while(c.stack.length&&!topOf(c).alloy)popLayer(c,1)   // 그냥 바위: 칸 하나만
+ if(!plainSaid){plainSaid=true;say('Only one cell… Aim for ◇ or GAS to save shots.',3)}
+}
+let plainSaid=false
 // ── 레이나 한마디 ──
 let subTimer
 function say(text,sec=3){$('line').textContent=text;$('sub').classList.add('on');clearTimeout(subTimer);subTimer=setTimeout(()=>$('sub').classList.remove('on'),sec*1000)}
 setTimeout(()=>say('Scanning… Remember the orange gas and the crystal!',3),300)
-setTimeout(()=>say(LV===0?'Training! Step 1: HOLD LEFT CLICK on the big ◇ point.':LV===1?'Training 2: Orange GAS explodes. Use it far from the crystal!':'Hit the glowing ◇ crack points to break big chunks. Keep the heat off the crystal!',5),3400)
+setTimeout(()=>say(LV===0?'Training! Step 1: CLICK the big ◇ point. One click = one shot.':LV===1?'Training 2: Shoot GAS to blow up rock. Blasts can chain!':'Shots are limited! Use ◇ points and gas chains.',5),3400)
 // 연습 1: 결정 위 덩어리의 약점을 크게 표시
 const guideChunk=LV===0?chunks.slice().sort((a,b)=>covering.filter(c=>c.chunk===b).length-covering.filter(c=>c.chunk===a).length)[0]:null
 let zoneSaid=false
@@ -237,9 +267,9 @@ function finish(win,title,text){
   localStorage.captureLevel=(+localStorage.captureLevel||0)+1
   const grade=p>=18&&p<=30?'S':p>=12&&p<=34?'A':p<=45?'B':'C'
   const mul={S:1.5,A:1.15,B:.8,C:.5}[grade]
-  const value=Math.round(K.value*mul)
+  const value=Math.round(K.value*mul*(1+.1*shots))   // 남은 발 하나마다 +10%
   out.metals=[...out.metals,{k:K.k,n:1,grade,remaining:1,multiplier:1,value,capture:kindKey||'shard'}]
-  reward='Crystal grade '+grade+' · +'+value.toLocaleString()+' CR (sell at REFINE)'
+  reward='Crystal grade '+grade+(shots?' · '+shots+' shots left +'+shots*10+'%':'')+' · +'+value.toLocaleString()+' CR (sell at REFINE)'
  }
  localStorage.capturePending=JSON.stringify(out)
  $('endTitle').textContent=title;$('endTitle').style.color=win?'#7dffb0':'#ff8a6a'
@@ -337,37 +367,24 @@ function frame(now){
  // 레이저
  let beam=null
  if(!over)scanT+=dt
- if(firing&&!over&&claw.state==='home'&&scanT>=SCAN){
+ if(firing&&!over&&claw.state==='home'){
   if(energy<=0)finish(false,'OUT OF ENERGY','No power left for the laser.')
-  else{
+  else if(onCrystalOpen()){
    spend(COST.laser*dt);beam={x:aim.x,y:aim.y}
-   const dmg=24*dt
-   const node=chunks.find(ch=>ch.node&&ch.node.stack.length&&Math.hypot(ch.node.x-aim.x,ch.node.y-aim.y)<20)
-   const target=cells.filter(c=>c.stack.length&&Math.hypot(c.x-aim.x,c.y-aim.y)<CELL*.75).sort((a,b)=>Math.hypot(a.x-aim.x,a.y-aim.y)-Math.hypot(b.x-aim.x,b.y-aim.y))[0]
-   if(node){   // 약점 충전 → 덩어리째 떨어짐
-    node.charge+=dt;node.hot=t;if(Math.random()<.7)burst(aim.x,aim.y,'#bff4ff',3,200)
-    if(node.charge>=.5){node.charge=0;breakChunk(node)}
-   }else if(target){
-    const tp=topOf(target)
-    if(tp.alloy){if(Math.random()<.6)burst(aim.x,aim.y,'#e8eef5',3,280);if(!alloyWarned){alloyWarned=true;say('Alloy plate! The laser bounces. Cut the rock around it.',3.5)}}
-    else{
-     tp.hp-=dmg;target.flash=.05;heat(dmg*.45*heatAt(target.x,target.y))
-     if(Math.random()<.5)burst(aim.x,aim.y,'#ffd9a0',2,120)
-     for(const c of target.nb)if(c.stack.length&&!topOf(c).alloy)topOf(c).hp-=dmg*.25   // 옆 칸도 조금
-     for(const c of [target,...target.nb])while(c.stack.length&&!topOf(c).alloy&&topOf(c).hp<=0)popLayer(c,1)
-    }
-   }else if(crystal.state==='free'&&Math.hypot(aim.x-crystal.x,aim.y-crystal.y)<crystal.r){
-    crystal.hp-=26*dt;crystal.hitAt=t;crystal.jitter=Math.max(crystal.jitter,.15)
-    if(Math.random()<.6)burst(aim.x,aim.y,K.glow,2,160)
-    if(crystal.hp<=0)shatter()
-   }
+   crystal.hp-=26*dt;crystal.hitAt=t;crystal.jitter=Math.max(crystal.jitter,.15)
+   if(Math.random()<.6)burst(aim.x,aim.y,K.glow,2,160)
+   if(crystal.hp<=0)shatter()
   }
  }
+ if(shotFx>0){shotFx-=dt;beam=beam||shotAt}
+ // 발 수가 다 떨어졌는데 결정이 아직 바위 속이면 실패 (연쇄가 끝난 뒤 판정)
+ if(!over&&shots<=0&&!exposed()&&!chain&&crystal.state!=='broken'&&!outSaid){outSaid=true;setTimeout(()=>{if(!over&&!exposed()&&!chain){say('Out of shots…',2.5);finish(false,'OUT OF SHOTS','The crystal is still stuck in the rock.')}else outSaid=false},1300)}
+ if(combo>=2&&!over){say('CHAIN x'+(combo+1)+'!',1.8);combo=-99}
  for(const ch of chunks)if(t-ch.hot>.15)ch.charge=Math.max(0,ch.charge-dt)
  // 합금 판: 둘레 바위가 60% 넘게 깎이면 떨어짐
  for(const g of alloyGroups)if(!g.dropped&&g.border.filter(c=>c.stack.length&&!topOf(c).alloy).length<g.border.length*.4)dropAlloy(g)
  // 결정 상태
- if(crystal.state==='hidden'&&covering.some(c=>!c.stack.length)){crystal.state='free';say(LV===0?'I see it! Step 3: Shoot the crystal until the bar is GREEN.':'I see it! Weaken it to the green zone, then RIGHT CLICK!',4)}
+ if(crystal.state==='hidden'&&covering.some(c=>!c.stack.length)){crystal.state='free';say(LV===0?'I see it! Step 3: HOLD LEFT CLICK on the crystal until the bar is GREEN.':'I see it! HOLD on it to weaken to GREEN, then RIGHT CLICK!',4)}
  crystal.heat=Math.max(0,(crystal.heat||0)-dt)
  if(LV<2&&!zoneSaid&&crystal.state==='free'&&exposed()&&zoneOf(crystal.hp/crystal.max*100)==='good'){zoneSaid=true;say('GREEN! Stop the laser. RIGHT CLICK on the crystal!',4)}
  if(crystal.state==='hidden'&&t-crystal.hitAt>1)crystal.hp=Math.min(crystal.max,crystal.hp+crystal.max*EASY.regen*dt)
@@ -435,7 +452,7 @@ function frame(now){
   ctx.save();ctx.strokeStyle='#ffe27a';ctx.fillStyle='#ffe27a';ctx.shadowColor='#ffcf3a';ctx.shadowBlur=14;ctx.lineWidth=3
   ctx.beginPath();ctx.arc(n.x,n.y,24+q*4,0,7);ctx.stroke()
   ctx.beginPath();ctx.moveTo(n.x,n.y-32-q*5);ctx.lineTo(n.x-11,n.y-52-q*5);ctx.lineTo(n.x+11,n.y-52-q*5);ctx.fill()
-  ctx.font='bold 14px monospace';ctx.textAlign='center';ctx.fillText('HOLD HERE',n.x,n.y-60-q*5);ctx.restore()}
+  ctx.font='bold 14px monospace';ctx.textAlign='center';ctx.fillText('CLICK HERE',n.x,n.y-60-q*5);ctx.restore()}
  // 날아가는 판(덩어리)
  for(let i=slabs.length-1;i>=0;i--){const p=slabs[i];p.life-=dt;if(p.life<=0){slabs.splice(i,1);continue}
   p.x+=p.vx*dt;p.y+=p.vy*dt;p.rot+=p.vr*dt
@@ -486,6 +503,7 @@ function frame(now){
  $('time').textContent=Math.ceil(timeLeft);$('timeBar').style.width=timeLeft/EASY.time*100+'%'
  $('eBar').style.width=Math.min(100,energy/10)+'%';$('eNum').textContent=Math.round(energy)
  $('energy').classList.toggle('low',energy<150)
+ $('shotDots').textContent='◆'.repeat(Math.max(0,shots))||'0';$('shots').classList.toggle('none',shots<=0)
  $('gName').textContent=crystal.state==='hidden'?'CRYSTAL (HIDDEN)':'CRYSTAL';$('gauge').classList.toggle('hot',crystal.heat>0)
  {const p=crystal.hp/crystal.max*100,z=zoneOf(p);$('cBar').style.width=p+'%';$('cBar').style.background=z==='good'?'#7dffb0':z==='weak'?'#ff8a6a':'#ffd25e'}
 }
