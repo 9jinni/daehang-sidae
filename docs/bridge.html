@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset=utf-8><title>함교</title>
+<!doctype html><html lang="ko"><meta charset=utf-8><title>Bridge</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#02070d;color:#cefbff;font:1.65cqw monospace;overflow:hidden}
 /* 조종석 그림(cockpit-frame.png, 19.5:9)이 틀 전체를 채움. 앞 유리는 투명이라 뒤 canvas의 우주가 보임 */
@@ -22,12 +22,12 @@ h2{margin:3%;font:2.3cqw monospace;letter-spacing:.1em}
 text{fill:#cefbff;font:18px monospace;letter-spacing:2px}
 </style>
 <main><canvas id="sky"></canvas><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
-<a id="cargo" href="salvage-board.html"><span>자원 회수</span></a>
-<a id="refinery" href="salvage-board.html#refinery"><span>정제실</span></a>
-<button id="chart"><span>전체 맵</span></button>
+<a id="cargo" href="salvage-board.html"><span>MINE</span></a>
+<a id="refinery" href="salvage-board.html#refinery"><span>REFINE</span></a>
+<button id="chart"><span>MAP</span></button>
 <a id="ship" href="repair-board.html"><span></span></a>
 <section hidden>
-<h2>항성 지도　/　SOL</h2>
+<h2>STAR MAP　/　SOL</h2>
 <svg viewBox="0 0 1000 562">
 <defs><pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" stroke="#78dcff" opacity=".14" fill="none"/></pattern>
 <radialGradient id="sun"><stop stop-color="#fff"/><stop offset=".3" stop-color="#ffbb50"/><stop offset="1" stop-color="#ff8100" stop-opacity="0"/></radialGradient></defs>
@@ -37,10 +37,10 @@ text{fill:#cefbff;font:18px monospace;letter-spacing:2px}
 <circle cx="475" cy="300" r="61" fill="url(#sun)"/><text x="456" y="360">SOL</text>
 <circle cx="379" cy="317" r="6" fill="#ccc"/><text x="280" y="324">MERCURY</text>
 <circle cx="460" cy="212" r="9" fill="#f9c97a"/><text x="480" y="218">VENUS</text>
-<circle cx="716" cy="258" r="14" fill="#4de2ff"/><circle cx="716" cy="258" r="25" stroke="#75ffff" fill="none"/><text x="660" y="211">EARTH · 현재 위치</text>
+<circle cx="716" cy="258" r="14" fill="#4de2ff"/><circle cx="716" cy="258" r="25" stroke="#75ffff" fill="none"/><text x="660" y="211">EARTH · YOU ARE HERE</text>
 <circle cx="504" cy="465" r="10" fill="#ff7954"/><text x="524" y="472">MARS</text>
 <circle cx="71" cy="271" r="23" fill="#e6b188"/><text x="52" y="319">JUPITER</text>
-</svg><button id="close">✕　함교</button></section></main>
+</svg><button id="close">✕　BACK</button></section></main>
 <script>
 const map=document.querySelector('section'), openMap=document.querySelector('#chart'), closeMap=document.querySelector('#close')
 openMap.onclick=()=>{map.hidden=false;closeMap.focus()}
@@ -50,7 +50,7 @@ function statusLight(){
  const n=JSON.parse(localStorage.voyage1||'{}').faults?.length||0
  const ship=document.querySelector('#ship')
  ship.classList.toggle('alert',n>0)
- ship.firstElementChild.textContent=n?'⚠ 수리 '+n:'수리 연습'
+ ship.firstElementChild.textContent=n?'⚠ REPAIR '+n:'REPAIR'
 }
 onpageshow=onstorage=statusLight;statusLight()
 // ── 조종(비행기식): W 상승 · S 하강 · A/D 선회 · Q 속도 올리기 · E 속도 내리기 · Space 광선 (방향키도 상승·하강·선회) ──
@@ -289,12 +289,12 @@ hudCss.textContent=`
 document.head.append(hudCss)
 mainEl.insertAdjacentHTML('beforeend',`
 <div class="hud" id="dmg"></div>
-<div class="hud" id="hull"><i class="ic"></i>선체 내구도<div class="bar">${'<i></i>'.repeat(10)}</div></div>
-<div class="hud" id="keys">마우스 조준·클릭 발사 · W/S 속도 · A/D 선회 · SPACE 발사</div>
+<div class="hud" id="hull"><i class="ic"></i>HULL<div class="bar">${'<i></i>'.repeat(10)}</div></div>
+<div class="hud" id="keys">MOUSE aim · CLICK fire · W/S speed · A/D turn · SPACE fire</div>
 <div class="hud" id="sub"></div>
-<div class="hud" id="comm"><div class="face"><iframe id="reinaFeed" tabindex="-1" title="레이나 통신"></iframe></div><div class="side"><span><i class="ic i4"></i>REINA<br>무전 수신</span><div class="wave">${[1,2,3,4,5,6].map(n=>`<i style="animation-delay:-${n*.13}s"></i>`).join('')}</div></div></div>
-<div class="hud" id="thrust"><div class="ring"></div><b>0</b><small><i class="ic i2"></i>추진 %</small><small style="margin-top:.2cqw" id="alt">고도 0</small></div>
-<div class="hud" id="weapon"><i class="ic i3"></i>광선포<div class="heat"><i></i></div><span id="wstate">발사 가능</span><br>파괴 <b id="score">0</b></div>`)
+<div class="hud" id="comm"><div class="face"><iframe id="reinaFeed" tabindex="-1" title="Reina radio"></iframe></div><div class="side"><span><i class="ic i4"></i>REINA<br>RADIO</span><div class="wave">${[1,2,3,4,5,6].map(n=>`<i style="animation-delay:-${n*.13}s"></i>`).join('')}</div></div></div>
+<div class="hud" id="thrust"><div class="ring"></div><b>0</b><small><i class="ic i2"></i>THRUST %</small><small style="margin-top:.2cqw" id="alt">ALT 0</small></div>
+<div class="hud" id="weapon"><i class="ic i3"></i>LASER<div class="heat"><i></i></div><span id="wstate">READY</span><br>HITS <b id="score">0</b></div>`)
 mainEl.append(map)   // 지도는 HUD 위에
 const $h=id=>document.getElementById(id)
 const hullBars=[...document.querySelectorAll('#hull .bar i')]
@@ -312,15 +312,15 @@ function reina(state,line,sec){
 }
 function say(text,sec=4,state=1){
  reina(state,text,sec)
- $h('sub').innerHTML='<b>레이나:</b> (무전) '+text
+ $h('sub').innerHTML='<b>REINA:</b> '+text
  $h('sub').classList.add('on');$h('comm').classList.add('on')
  clearTimeout(subTimer)
  subTimer=setTimeout(()=>{$h('sub').classList.remove('on');$h('comm').classList.remove('on')},sec*1000)
 }
-setTimeout(()=>say('함장님, 전방에 소행성 지대예요. 조준점에 맞추고 스페이스로 쏘세요!',5),2600)
-const lines={hit:['명중! 좋아요.','한 개 더 부쉈어요!','깔끔하네요, 함장님.'],
- crash:['충돌! 선체가 긁혔어요.','으앗, 큰 거 맞았어요!','조심하세요, 내구도가 떨어지고 있어요.'],
- hot:'광선포 과열! 잠깐 식혀야 해요.'}
+setTimeout(()=>say('Captain, rocks ahead! Aim and press SPACE to fire!',5),2600)
+const lines={hit:['Hit! Nice.','One more down!','Clean shot, captain.'],
+ crash:['Crash! The hull got hit.','Ouch, a big one hit us!','Careful, the hull is getting weak.'],
+ hot:'Laser is too hot! Let it cool.'}
 const pick=a=>a[Math.floor(Math.random()*a.length)]
 let hitCount=0
 
@@ -460,18 +460,18 @@ function fly(now){
  for(const side of [-1,1]){ctx.beginPath();ctx.arc(rx,ry,130,side>0?-.45:Math.PI-.45,side>0?.45:Math.PI+.45);ctx.stroke()}
  ctx.restore()
  // 선체가 다 닳으면 응급 복구
- if(ship.hull<=0&&!ship.down){ship.down=1;say('선체 위험! 수리팀이 응급 복구 중이에요…',3);setTimeout(()=>{ship.hull=100;ship.down=0},3000)}
+ if(ship.hull<=0&&!ship.down){ship.down=1;say('Hull danger! Repair team is fixing it…',3);setTimeout(()=>{ship.hull=100;ship.down=0},3000)}
  // HUD 갱신
  const pct=Math.round(ship.speed*100)
  $h('thrust').firstElementChild.style.setProperty('--p',pct)
  $h('thrust').querySelector('b').textContent=pct
- $h('alt').textContent='고도 '+Math.round(elevation*1000)+(ship.pitch>.15?' ▲':ship.pitch<-.15?' ▼':'')
+ $h('alt').textContent='ALT '+Math.round(elevation*1000)+(ship.pitch>.15?' ▲':ship.pitch<-.15?' ▼':'')
  const segs=Math.ceil(ship.hull/10)
  hullBars.forEach((b,i)=>b.classList.toggle('off',i>=segs))
  $h('hull').classList.toggle('low',ship.hull<=30)
  $h('weapon').querySelector('.heat i').style.width=ship.heat+'%'
  $h('weapon').classList.toggle('hot',ship.overheat)
- $h('wstate').textContent=ship.overheat?'과열! 냉각 중':lock?'목표 포착':'발사 가능'
+ $h('wstate').textContent=ship.overheat?'HOT! COOLING':lock?'LOCKED':'READY'
  $h('score').textContent=ship.score
 }
 requestAnimationFrame(fly)
