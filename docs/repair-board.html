@@ -516,7 +516,7 @@ function makeProp(mat){ const g = new THREE.Group(); g.add(new THREE.Mesh(new TH
 let LV = null, root = null; const fill = {};
 const S = { sel: null, res: null, jam: null, theta: 0, won: false, hover: null, drag: null, rand: false };
 let slotObj = {}, hitList = [], axleObj = {}, tags = [], targetObj = {}, offsets = {}, preview = null;
-function clearLevel(){ if (root) scene.remove(root); root = new THREE.Group(); scene.add(root); tags.forEach(t => t.el.remove()); tags = []; slotObj = {}; hitList = []; axleObj = {}; targetObj = {}; preview = null; for (const k in fill) delete fill[k]; }
+function clearLevel(){ if (root) scene.remove(root); root = new THREE.Group(); scene.add(root); tags.forEach(t => { t.el.remove(); t.lead?.g.remove() }); tags = []; slotObj = {}; hitList = []; axleObj = {}; targetObj = {}; preview = null; for (const k in fill) delete fill[k]; }
 function partNumber(lv,s,pos){
  const num=String(lv.slots.indexOf(s)+1)
  tag('q',pos,()=>fill[s.id]===undefined?num:'')
@@ -727,6 +727,7 @@ function build(lv,state){
  let t=lv.targets[r]
  disk(root,lastX,y,-.26,.15,steel,.55)
  tag('need',()=>new THREE.Vector3(lastX,y+(lv.dual&&r===1?-1:1)*(innerWidth<680?2.85:1.8),.2),()=>shaftLabel(r),()=>new THREE.Vector3(lastX,y,.2))
+ if(lv.dual)tags[tags.length-1].side=r?1:-1  // 두 갈래: A 이름표는 위로, B 이름표는 아래로 (서로 겹쳐 밀려나지 않게)
  function pointer(mat,z){
  let g=group(root,lastX,y,z)
  if('riop'.includes(t.kind)){box(g,0,.38,0,.105,.82,.1,mat);disk(g,0,.76,0,.12,mat)}
@@ -1065,7 +1066,7 @@ function frame(now){
     const w=t.w||(t.w=t.el.offsetWidth),h=t.el.offsetHeight, a0=scr(p), a=scr(t.getAt().clone().project(camera))
     if(t.el.classList.contains('q')){ t.el.style.left=a0.x+'px';t.el.style.top=a0.y+'px';lead.g.style.display='none';continue }
     // 바깥쪽(화면 가운데에서 먼 쪽) 위로 비스듬히 빼서 놓음. 다른 부품이나 이름표와 겹치면 더 멀리
-    const dir=a.x<vw/2?-1:1, up=a.y>vTop+60?-1:1
+    const dir=a.x<vw/2?-1:1, up=t.side||(a.y>vTop+60?-1:1)
     let x,y,ok=false
     for(let k=0;k<5&&!ok;k++){
       x=a.x+dir*(w/2+56+k*34); y=a.y+up*(58+k*16)
