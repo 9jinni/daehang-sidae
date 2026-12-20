@@ -348,6 +348,10 @@ main header,main aside{background:none!important;border:8px solid transparent!im
 #belts .lane span{white-space:nowrap;overflow:hidden}
 #belts .lane:last-child span{font-size:min(1.25vw,2.2vh)!important;letter-spacing:-.03em}
 main header{white-space:nowrap;font-size:10px!important;letter-spacing:-.02em}
+/* 레일 머리 번호판(함선 장갑판, Codex CLI) */
+#belts .lane:not(:last-child) span,#belts .lane:last-child span,#belts .lane span{background:url(lane-plate.webp) center/100% 100% no-repeat!important;border:0!important;box-shadow:none!important;border-radius:0!important;display:flex!important;align-items:center;justify-content:center;margin:-22px -9px 2px!important;height:calc(var(--h)*1.25)!important;padding:0 0 calc(var(--h)*.16)!important;font:700 min(2.1vw,3.6vh)/1 monospace!important;color:#bff9ff!important;text-shadow:0 0 6px #29cff4,0 0 12px #29cff488!important;text-decoration:none!important}
+#belts .lane span:before,#belts .lane span:after{display:none!important}
+#belts .lane:last-child:last-child span{color:#ffd7a0!important;text-shadow:0 0 6px #ff9a2a,0 0 12px #ff9a2a88!important;font-size:min(1.45vw,2.6vh)!important}
 </style><main><header><a href="bridge.html" style="color:white;text-decoration:none;padding:7px 3px;white-space:nowrap">‹ 함교</a><div><span id=health></span> <output id=points></output> CR　대기 <output id=sets></output></div></header>
 <section><div><div id=plant><img alt="" draggable="false" id=hangar src="salvage-hangar.webp"><img alt="" draggable="false" id=freighter src="salvage-freighter.webp"><img alt="" draggable="false" id=station src="salvage-station.webp"><button id="skipDock" hidden>건너뛰기 »</button>
 <button id=waiting hidden></button><div id=rail></div><div id=bot>
