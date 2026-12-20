@@ -284,19 +284,17 @@ nav #del{background:#a72a37;color:white;font-weight:bold;border:2px solid #260f2
 .shutter i{box-shadow:inset 3px 0 #6fefff55,inset -3px 0 #0a121b!important;-webkit-text-stroke:0!important}
 #ram:after{background:linear-gradient(#1c2a38,#0b1520)!important;border-color:#6fefff88!important;color:#bff8ff!important}
 .ore .rock,#payload .rock{height:100%!important;top:0!important;bottom:0!important;transform:translateX(-50%) scale(1.45)!important}
+#bot{width:min(11%,15svh)!important}
+#bot .botImg{display:block;width:150%;margin-left:-25%;filter:brightness(1.35) drop-shadow(0 0 5px #29cff488) drop-shadow(0 3px 4px #000c)}
+#hand .clawImg{display:block;width:100%;position:relative;z-index:1;filter:brightness(1.35) drop-shadow(0 3px 4px #000c)}
+#dock{background:url(salvage-conveyor.webp) 0 0/auto 100% repeat-x!important;border:0!important;border-top:1px solid #6fefff55!important;box-shadow:0 4px 10px #000c!important;animation:belt 1.2s linear infinite!important}
+@keyframes belt{to{background-position:var(--slat,40px) 0}}
 </style>
 <link rel="stylesheet" href="comms.css"><link rel="stylesheet" href="landscape.css?v=42"><main><header><a href="bridge.html" style="color:white;text-decoration:none;padding:7px 3px;white-space:nowrap">‹ 함교</a><div><span id=health></span> <output id=points></output> CR　대기 <output id=sets></output></div></header>
 <section><div><div id=plant><img alt="" draggable="false" id=hangar src="salvage-hangar.webp"><img alt="" draggable="false" id=freighter src="salvage-freighter.webp"><img alt="" draggable="false" id=station src="salvage-station.webp"><button id="skipDock" hidden>건너뛰기 »</button>
 <button id=waiting hidden></button><div id=rail></div><div id=bot>
-<svg viewBox="0 0 100 60" stroke="#151f27" stroke-width="3">
-<defs><linearGradient id="paint" x2="0" y2="1"><stop stop-color="#fff1aa"/><stop offset=".24" stop-color="#ffbf3d"/><stop offset=".76" stop-color="#d48623"/><stop offset="1" stop-color="#734319"/></linearGradient></defs>
-<rect x="3" y="7" width="94" height="32" rx="9" fill="url(#paint)"/>
-<path d="M12 17h76v10H12z" fill="#37424d"/>
-<rect x="19" y="4" width="62" height="48" rx="12" fill="url(#paint)"/>
-<rect x="26" y="12" width="48" height="28" rx="10" fill="#0c2632"/>
-<path stroke="#80ffff" stroke-width="6" stroke-linecap="round" d="M39 22v8m22-8v8"/>
-</svg><div id=wire></div><div id=hand><div id=payload></div>
-<svg viewBox="0 0 80 54" stroke="#192331" stroke-width="3" fill="url(#paint)"><path d="M25 8L3 30l13 21 6-5-7-15 17-14h16l17 14-7 15 6 5 13-21L55 8Z"/><rect x="23" y="1" width="34" height="21" rx="6"/></svg></div></div>
+<img alt="" draggable="false" class=botImg src="salvage-bot.webp"><div id=wire></div><div id=hand><div id=payload></div>
+<img alt="" draggable="false" class=clawImg src="salvage-claw.webp"></div></div>
 <div id=belts></div>
 <div id=dock><div id=horizontalBeltRow><div id=row></div></div></div>
 </div><div id="radio"><div id="portrait"><iframe id="reinaFeed" tabindex="-1" title="레이나 통신" src="reina-layers.html#radio"></iframe></div><div id="radioText"><strong>REINA</strong><div id=statusBar aria-live=polite></div></div></div><nav><button id=del aria-label="하단 한 줄 즉시 폐기"><b>❯❯</b> 한 줄 폐기</button><button id=cancel>선택 취소</button><button id=warehouse>정제실</button><button id=dockRepair>함선 수리</button><button id=shop>설비 강화</button><button id=reset>새 채굴</button></nav></div>
