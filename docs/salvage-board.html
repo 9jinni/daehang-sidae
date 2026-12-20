@@ -387,9 +387,18 @@ body.labOn #radio #statusBar{font-size:clamp(10px,3dvh,13px)!important;line-heig
  .qb{flex:0 0 calc(25% - 3px)}
  #sellAll{right:var(--pad);width:var(--rw);bottom:calc(15% + 2 * var(--pad));height:14%;font-size:11px}
  #lab #return{height:14%!important;bottom:var(--pad)!important;font-size:12px!important}
- #lab #guide{left:calc((100vw - var(--rail)) * .235 + 16px)!important;right:auto!important;top:auto!important;bottom:var(--pad)!important;width:auto!important;max-width:calc(var(--field) - 3 * var(--pad));height:auto!important;padding:3px 10px!important;background:#03111dcc!important;border:1px solid #6fefff44!important;border-radius:4px!important;font:700 11px/1.3 monospace!important;pointer-events:none}
+ #lab #guide{left:var(--pad)!important;right:auto!important;top:auto!important;bottom:var(--pad)!important;width:auto!important;max-width:calc(var(--field) - 3 * var(--pad));height:auto!important;padding:3px 10px!important;background:#03111dcc!important;border:1px solid #6fefff44!important;border-radius:4px!important;font:700 11px/1.3 monospace!important;pointer-events:none}
  #lab #nextBox{left:calc(var(--field) / 2)!important;right:auto!important;bottom:16%!important;top:auto!important;width:auto!important;height:auto!important;transform:translateX(-50%)!important;padding:8px 18px!important;font-size:13px!important;white-space:nowrap!important}
 }
+
+/* 정제반: 레이나를 반응로 오른쪽 아래 원 안에 고정, 대사는 그 위 빈 자리에 */
+body.labOn{--R:min(calc((100vw - var(--rail,25vw)) * .0655),calc(100dvh * .108))}
+body.labOn main #radio{left:calc((100vw - var(--rail,25vw)) * .8292 - var(--R))!important;top:calc(100dvh * .7389 - var(--R))!important;width:calc(var(--R) * 2)!important;height:calc(var(--R) * 2)!important;padding:0!important;gap:0!important;border-radius:50%!important;border:2px solid #7ff3ff!important;background:#061322!important;box-shadow:0 0 14px #29cff4aa,inset 0 0 10px #29cff466!important;overflow:visible!important}
+body.labOn #radio #portrait{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;border-radius:50%!important;border:0!important;overflow:hidden!important}
+body.labOn #radio #radioText{position:absolute!important;right:calc(var(--R) * -1.3)!important;left:auto!important;bottom:calc(100% + var(--R) * .3)!important;width:calc((100vw - var(--rail,25vw)) * .235)!important;min-height:0!important;max-height:calc(100dvh * .4)!important;scrollbar-width:none;padding:5px 8px!important;background:linear-gradient(#0b1d30ee,#06101ced)!important;border:1px solid #6fefff88!important;border-radius:6px!important;box-shadow:0 0 10px #29cff433!important;overflow:hidden!important;display:block!important}
+body.labOn #radio #radioText:after{content:"";position:absolute;left:calc(50% - var(--R) * .45);bottom:-7px;width:12px;height:12px;background:#06101c;border-right:1px solid #6fefff88;border-bottom:1px solid #6fefff88;transform:rotate(45deg)}
+body.labOn #radio #radioText strong{font-size:10px!important}
+body.labOn #radio #statusBar{font-size:clamp(10px,2.9dvh,12.5px)!important}
 </style><main><header><a href="bridge.html" style="color:white;text-decoration:none;padding:7px 3px;white-space:nowrap">‹ 함교</a><div><span id=health></span> <output id=points></output> CR　대기 <output id=sets></output></div></header>
 <section><div><div id=plant><img alt="" draggable="false" id=hangar src="salvage-hangar.webp"><img alt="" draggable="false" id=freighter src="salvage-freighter.webp"><img alt="" draggable="false" id=station src="salvage-station.webp"><button id="skipDock" hidden>건너뛰기 »</button>
 <button id=waiting hidden></button><div id=rail></div><div id=bot>
@@ -1198,7 +1207,7 @@ function launch(i){
  setTimeout(()=>labSay(1,labHinted?nameOf(activeBatch.k)+' 박스 '+activeBatch.n+'개입, 투입할게요!':nameOf(activeBatch.k)+' 박스 투입! 길게 눌러 조준하고, 손을 떼면 발사돼요.',labHinted?3:5),350)
  labHinted=true
  $('#guide').textContent=nameOf(activeBatch.k)+' 1 BOX · '+activeBatch.n+'개입 · 효율 '+efficiency()+'% · 길게 눌러 발사'
- $('#reactor').srcdoc=LAB.replace('__ORE_COUNT__',String(activeBatch.n)).replace('__CARGO_RATE__',String(boxRate(activeBatch)))
+ $('#reactor').srcdoc=LAB.replace('<\/style><main>','main{width:100vw!important;height:100vh!important;aspect-ratio:auto!important}<\/style><main>').replace('__ORE_COUNT__',String(activeBatch.n)).replace('__CARGO_RATE__',String(boxRate(activeBatch)))
 }
 let resultText=''
 window.showResult=()=>{$('#guide').textContent=resultText}
