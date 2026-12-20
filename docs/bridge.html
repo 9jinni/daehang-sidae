@@ -20,7 +20,7 @@ h2{margin:3%;font:2.3cqw monospace;letter-spacing:.1em}
 #close{top:3%;right:2%;padding:1em}
 text{fill:#cefbff;font:18px monospace;letter-spacing:2px}
 </style>
-<main><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
+<main><canvas id="sky"></canvas><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
 <a id="cargo" href="salvage-board.html"><span>자원 회수</span></a>
 <a id="refinery" href="salvage-board.html#refinery"><span>정제실</span></a>
 <button id="chart"><span>전체 맵</span></button>
@@ -53,7 +53,7 @@ function statusLight(){
 }
 onpageshow=onstorage=statusLight;statusLight()
 // ── 조종(비행기식): W 상승 · S 하강 · A/D 선회 · Q 속도 올리기 · E 속도 내리기 · Space 광선 (방향키도 상승·하강·선회) ──
-const ctx=document.querySelector('canvas').getContext('2d')
+const ctx=document.querySelector('canvas:not(#sky)').getContext('2d')
 const CX=800,CY=300,FOCAL=520,SPREAD=3.2
 const KEYS={w:'climb',arrowup:'climb',s:'dive',arrowdown:'dive',a:'left',arrowleft:'left',d:'right',arrowright:'right',q:'faster',e:'slower',' ':'fire'}
 const held={climb:false,dive:false,left:false,right:false,faster:false,slower:false,fire:false}
@@ -72,39 +72,65 @@ addEventListener('blur',()=>{for(const k in held)held[k]=false})
 addEventListener('pointerdown',()=>focus())
 function newStar(z){return{x:(Math.random()*2-1)*SPREAD,y:(Math.random()*2-1)*SPREAD*.6,z:z??Math.random()*.98+.02,px:null,py:null}}
 const stars=Array.from({length:450},()=>newStar())
-// 창밖 원경(은하수 띠 + 먼 별)을 한 번 그려 두고, 선회하면 옆으로 돌림 (가로로 이어지는 파노라마)
-const PANO_W=4096,PANO_H=1024
-const pano=document.createElement('canvas');pano.width=PANO_W;pano.height=PANO_H
+// ── 원경 = 우주 구(360°). 어느 쪽으로 돌거나 뒤집혀도 하늘이 이어짐 ──
+// 하늘 그림(정거원통 2048×1024)을 코드로 한 번 그림: 천체(행성·은하) 없이 옅은 별과 아주 흐린 빛 몇 군데만
+const SKY_W=2048,SKY_H=1024
+const skyTex=document.createElement('canvas');skyTex.width=SKY_W;skyTex.height=SKY_H
 {
- const p=pano.getContext('2d')
- const g=p.createLinearGradient(0,0,0,PANO_H);g.addColorStop(0,'#01040b');g.addColorStop(.5,'#030b1a');g.addColorStop(1,'#01040b')
- p.fillStyle=g;p.fillRect(0,0,PANO_W,PANO_H)
- const band=x=>PANO_H*.45+Math.sin(x/PANO_W*Math.PI*2)*PANO_H*.18+Math.sin(x/PANO_W*Math.PI*6+1)*40
+ const p=skyTex.getContext('2d')
+ p.fillStyle='#01040b';p.fillRect(0,0,SKY_W,SKY_H)
  p.globalCompositeOperation='lighter'
- const tones=['#1d6fb8','#2a9fd8','#5a3ca8','#b04a9a','#3fd1e8']
- for(let i=0;i<900;i++){        // 은하수 먼지 구름
-  const x=Math.random()*PANO_W, y=band(x)+(Math.random()-.5)*(Math.random()*260)
-  const r=20+Math.random()*120
-  const c=p.createRadialGradient(x,y,0,x,y,r)
-  c.addColorStop(0,tones[i%tones.length]+'33');c.addColorStop(1,'#00000000')
-  p.fillStyle=c
-  for(const dx of [-PANO_W,0,PANO_W]){p.beginPath();p.arc(x+dx,y,r,0,7);p.fill()}
- }
- for(let i=0;i<5200;i++){       // 먼 별 (움직이지 않는 작은 점)
-  const x=Math.random()*PANO_W, nearBand=Math.random()<.5
-  const y=nearBand?band(x)+(Math.random()-.5)*220:Math.random()*PANO_H
-  const b=Math.random()
-  p.fillStyle=b>.97?'#ffe3b0':b>.9?'#bfe6ff':'#dfefff'
-  p.globalAlpha=.25+b*.6
-  p.fillRect(x,y,b>.95?2:1,b>.95?2:1)
- }
+ const blob=(x,y,r,col)=>{for(const dx of [-SKY_W,0,SKY_W]){const g=p.createRadialGradient(x+dx,y,0,x+dx,y,r);g.addColorStop(0,col);g.addColorStop(1,'#0000');p.fillStyle=g;p.fillRect(x+dx-r,y-r,r*2,r*2)}}
+ for(const [x,y,r,c] of [[300,420,420,'#0d2a4a30'],[1150,560,520,'#1a124022'],[1700,380,380,'#08303a28'],[820,300,300,'#14183a20']])blob(x,y,r,c)
+ const star=(n,minA,maxA,big)=>{for(let i=0;i<n;i++){
+  const z=Math.random()*2-1, lat=Math.asin(z), lon=Math.random()*Math.PI*2
+  const x=lon/(Math.PI*2)*SKY_W, y=(.5-lat/Math.PI)*SKY_H
+  const w=Math.min(8,1/Math.max(.15,Math.cos(lat)))         // 위아래 끝으로 갈수록 가로로 늘려 그려야 구에서 점으로 보임
+  const b=Math.random(), sz=big?1.6+b*1.4:.7+b*.6
+  p.globalAlpha=minA+b*(maxA-minA)
+  p.fillStyle=b>.93?'#ffe2b8':b>.8?'#c4e4ff':'#e8f2ff'
+  p.beginPath();p.ellipse(x,y,sz*w,sz,0,0,7);p.fill()
+  if(big){p.globalAlpha*=.25;p.beginPath();p.ellipse(x,y,sz*w*3.5,sz*3.5,0,0,7);p.fill()}
+ }}
+ star(2200,.15,.55,false);star(70,.5,.95,true)
  p.globalAlpha=1
 }
-// Codex 그림 space-bg.png(좌우 이어지는 4096×1024)가 오면 코드로 그린 원경을 덮어씀
-{const img=new Image();img.onload=()=>pano.getContext('2d').drawImage(img,0,0,PANO_W,PANO_H);img.src='space-bg.png'}
+const skyCv=document.getElementById('sky')
+const sky=(()=>{
+ const gl=skyCv.getContext('webgl',{antialias:false,alpha:false});if(!gl)return null
+ const sh=(t,src)=>{const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);return o}
+ const prog=gl.createProgram()
+ gl.attachShader(prog,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'))
+ gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,`precision highp float;
+uniform sampler2D T;uniform vec2 R;uniform float yaw,pitch,roll,F;
+void main(){
+ vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/R*vec2(1600.,739.);
+ vec3 d=normalize(vec3((p.x-${CX}.)/F,-(p.y-${CY}.)/F,1.));
+ float c=cos(roll),s=sin(roll);d.xy=vec2(c*d.x+s*d.y,-s*d.x+c*d.y);
+ c=cos(pitch);s=sin(pitch);d.yz=vec2(c*d.y+s*d.z,-s*d.y+c*d.z);
+ c=cos(yaw);s=sin(yaw);d.xz=vec2(c*d.x+s*d.z,-s*d.x+c*d.z);
+ vec2 uv=vec2(atan(d.x,d.z)/6.2831853+.5,.5-asin(clamp(d.y,-1.,1.))/3.1415927);
+ gl_FragColor=texture2D(T,uv);
+}`))
+ gl.linkProgram(prog);gl.useProgram(prog)
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW)
+ gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)
+ const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,skyTex)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+ const U={};for(const n of ['R','yaw','pitch','roll','F'])U[n]=gl.getUniformLocation(prog,n)
+ return(yaw,pitch,roll,F)=>{
+  const w=skyCv.clientWidth*devicePixelRatio|0,h=skyCv.clientHeight*devicePixelRatio|0
+  if(skyCv.width!==w||skyCv.height!==h){skyCv.width=w;skyCv.height=h;gl.viewport(0,0,w,h)}
+  gl.uniform2f(U.R,w,h);gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.roll,roll);gl.uniform1f(U.F,F)
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
+ }
+})()
 const rockImgs=[1,2,3,4].map(n=>{const i=new Image();i.src='asteroid-'+n+'.png';return i})
-let heading=0                    // 누적 선회 각도(파노라마 위치)
-let elevation=0                  // 누적 상승/하강 각도(파노라마 위아래 위치)
+let heading=0                    // 누적 선회 각도(라디안, 원경 구의 좌우)
+let elevation=0                  // 누적 상승/하강 각도(라디안, 원경 구의 위아래 · 계속 오르면 한 바퀴 돎)
 const mainEl=document.querySelector('main')
 
 // ── 소행성(광선으로 맞히는 목표) ──
@@ -208,14 +234,8 @@ function fly(now){
  ctx.clearRect(0,0,1600,900)
  ctx.save()
  ctx.translate(CX,CY);ctx.rotate(-ship.roll);ctx.translate(-CX,-CY)
- // 원경: 선회하면 옆으로, 상승하면 아래로 흐르고, 빠를수록 살짝 당겨 보임
- const zoom=1+Math.max(0,ship.speed)*.06
- const off=((heading*FOCAL*SPREAD*.35)%PANO_W+PANO_W)%PANO_W
- ctx.save()
- ctx.translate(CX,CY);ctx.scale(zoom,zoom);ctx.translate(-CX,-CY)
- const vb=-(PANO_H-739)/2+140*Math.tanh(elevation*FOCAL*SPREAD*.35/300)   // 올라가면 원경이 아래로(끝까지는 안 감)
- for(const base of [-off,-off+PANO_W])ctx.drawImage(pano,base-800,vb)
- ctx.restore()
+ // 원경(우주 구): 선회·상승·기울기에 맞춰 구 안쪽을 봄. 빠를수록 살짝 당겨 보임
+ sky?.(heading,elevation,ship.roll,FOCAL*(1+Math.max(0,ship.speed)*.06))
  ctx.strokeStyle=ctx.fillStyle='#e2f8ff'
  const streak=Math.abs(ship.speed)>.25
  for(const s of stars){

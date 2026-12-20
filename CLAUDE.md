@@ -14,7 +14,7 @@
 
 ## 화면 규칙 (사용자 결정 2026-12-20)
 - **휴대폰 조작(터치 등)은 나중에.** 지금은 PC에서 개발하되 **화면 틀은 휴대폰 가로 19.5:9 = 844×390(CSS px)로 고정**. `wide.js`가 모든 페이지를 이 크기의 iframe으로 그리고 창에 맞춰 확대, 남는 곳은 여백. 새 화면·UI도 844×390 기준으로 배치할 것.
-- 함교 화면은 Codex 그림 `cockpit-frame.png`(2532×1170, 19.5:9, 앞 유리 투명)를 틀 전체에 깔고, 뒤 canvas(1600×739)에 우주 `space-bg.png`·소행성 `asteroid-1~4.png`을 그림. 무전 얼굴 `reina-comm.png`, 아이콘 `hud-icons.png`(4칸). 옛 `bridge.png`는 안 씀. (Codex zip 원본: `cockpit-docs\`, git 제외)
+- 함교 화면은 Codex 그림 `cockpit-frame.png`(2532×1170, 19.5:9, 앞 유리 투명)를 틀 전체에 깔고, 뒤 WebGL canvas `#sky`에 원경 = 우주 구(360°, 코드로 그린 옅은 별 하늘, 천체 없음 — 사용자 요청. `space-bg.png`는 안 씀), 그 위 2D canvas(1600×739)에 가까운 별·소행성 `asteroid-1~4.png`을 그림. 무전 얼굴 `reina-comm.png`, 아이콘 `hud-icons.png`(4칸). 옛 `bridge.png`는 안 씀. (Codex zip 원본: `cockpit-docs\`, git 제외)
 
 ## 게임 구성 (공개 주소 기준)
 - `index.html` + `wide.js`: 800×544 화면을 창 크기에 맞춰 키우고 휴대폰 세로면 돌림.
