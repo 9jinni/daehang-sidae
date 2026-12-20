@@ -207,6 +207,8 @@ hudCss.textContent=`
 #sub.on,#comm.on{opacity:1}
 #sub b{color:#ffc860}
 #comm{right:3.5%;top:4.5%;width:12.5cqw;display:flex;gap:.5cqw;align-items:stretch;padding:.35cqw;border:1px solid #6fefffaa;background:#021422cc;opacity:0;transition:opacity .3s;clip-path:polygon(0 0,92% 0,100% 14%,100% 100%,8% 100%,0 86%)}
+#comm .face iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;opacity:0;transition:opacity .4s}
+#comm .face iframe.on{opacity:1}
 #comm .face{flex:none;width:6.2cqw;height:6.8cqw;background:#0a1d2a url(reina-comm.png) 50% 30%/150% auto no-repeat;border:1px solid #6fefff66;position:relative;overflow:hidden}
 #comm .face:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(#0000 0 2px,#29cff422 2px 3px);animation:scan 3s linear infinite}
 @keyframes scan{to{background-position:0 60px}}
@@ -233,20 +235,32 @@ mainEl.insertAdjacentHTML('beforeend',`
 <div class="hud" id="hull"><i class="ic"></i>선체 내구도<div class="bar">${'<i></i>'.repeat(10)}</div></div>
 <div class="hud" id="keys">마우스 조준·클릭 발사 · W/S 속도 · A/D 선회 · SPACE 발사</div>
 <div class="hud" id="sub"></div>
-<div class="hud" id="comm"><div class="face"></div><div class="side"><span><i class="ic i4"></i>REINA<br>· 무전</span><div class="wave">${[1,2,3,4,5,6].map(n=>`<i style="animation-delay:-${n*.13}s"></i>`).join('')}</div></div></div>
+<div class="hud" id="comm"><div class="face"><iframe id="reinaFeed" tabindex="-1" title="레이나 통신"></iframe></div><div class="side"><span><i class="ic i4"></i>REINA<br>· 무전</span><div class="wave">${[1,2,3,4,5,6].map(n=>`<i style="animation-delay:-${n*.13}s"></i>`).join('')}</div></div></div>
 <div class="hud" id="thrust"><div class="ring"></div><b>0</b><small><i class="ic i2"></i>추진 %</small><small style="margin-top:.2cqw" id="alt">고도 0</small></div>
 <div class="hud" id="weapon"><i class="ic i3"></i>광선포<div class="heat"><i></i></div><span id="wstate">발사 가능</span><br>파괴 <b id="score">0</b></div>`)
 mainEl.append(map)   // 지도는 HUD 위에
 const $h=id=>document.getElementById(id)
 const hullBars=[...document.querySelectorAll('#hull .bar i')]
 let subTimer
-function say(text,sec=4){
+// 무전 창 = 움직이는 레이나(reina-layers.html#radio). 말할 때 표정 번호와 대사를 postMessage로 보냄
+// 표정: 1 보고 · 3 웃음 · 5 울상 · 9 화남  (그림이 뜨기 전엔 reina-comm.png 정지 그림이 보임)
+const reinaFeed=$h('reinaFeed')
+setTimeout(()=>{reinaFeed.onload=()=>reinaFeed.classList.add('on');reinaFeed.src='reina-layers.html#radio'},1200)
+let reinaTimer
+function reina(state,line,sec){
+ const w=reinaFeed.contentWindow;if(!w)return
+ clearTimeout(reinaTimer)
+ w.postMessage({reina:['setState',state]},'*');w.postMessage({reina:['say',line]},'*')
+ reinaTimer=setTimeout(()=>w.postMessage({reina:['setState',0]},'*'),sec*1000)
+}
+function say(text,sec=4,state=1){
+ reina(state,text,sec)
  $h('sub').innerHTML='<b>레이나:</b> (무전) '+text
  $h('sub').classList.add('on');$h('comm').classList.add('on')
  clearTimeout(subTimer)
  subTimer=setTimeout(()=>{$h('sub').classList.remove('on');$h('comm').classList.remove('on')},sec*1000)
 }
-setTimeout(()=>say('함장님, 전방에 소행성 지대예요. 조준점에 맞추고 스페이스로 쏘세요!',5),900)
+setTimeout(()=>say('함장님, 전방에 소행성 지대예요. 조준점에 맞추고 스페이스로 쏘세요!',5),2600)
 const lines={hit:['명중! 좋아요.','한 개 더 부쉈어요!','깔끔하네요, 함장님.'],
  crash:['충돌! 선체가 긁혔어요.','으앗, 큰 거 맞았어요!','조심하세요, 내구도가 떨어지고 있어요.'],
  hot:'광선포 과열! 잠깐 식혀야 해요.'}
@@ -325,7 +339,7 @@ function fly(now){
    if(Math.abs(sx-CX)<R*.8&&Math.abs(sy-CY)<R*.8&&!ship.down){
     ship.hull=Math.max(0,ship.hull-Math.round(6+a.r*90));ship.shake=.55
     $h('dmg').style.opacity=1;setTimeout(()=>$h('dmg').style.opacity=0,350)
-    say(pick(lines.crash),3)
+    say(pick(lines.crash),3,5)
    }
    Object.assign(a,newRock(1));continue
   }
@@ -343,7 +357,7 @@ function fly(now){
  if(ship.overheat&&ship.heat<25){ship.overheat=false}
  if(held.fire&&!ship.cool&&!ship.overheat){
   ship.cool=.12;ship.heat+=7
-  if(ship.heat>=100){ship.heat=100;ship.overheat=true;say(lines.hot,2.5)}
+  if(ship.heat>=100){ship.heat=100;ship.overheat=true;say(lines.hot,2.5,9)}
   let tx=rx,ty=ry
   if(aimed){
    const p=rockScreen(aimed);tx=p.sx;ty=p.sy
@@ -352,7 +366,7 @@ function fly(now){
    if(aimed.hp<=0){
     boom(p.sx,p.sy,p.R,aimed.tone)
     ship.score+=Math.round(aimed.r*300);hitCount++
-    if(hitCount%3===1)say(pick(lines.hit),2.2)
+    if(hitCount%3===1)say(pick(lines.hit),2.2,3)
     Object.assign(aimed,newRock(1))
    }
   }
