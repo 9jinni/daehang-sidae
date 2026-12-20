@@ -374,12 +374,12 @@ main header{white-space:nowrap;font-size:10px!important;letter-spacing:-.02em}
 #lab #battery{background:linear-gradient(#0b1a2b,#06101c)!important;border:1px solid #6fefff55!important;border-radius:6px!important;color:#bff9ff}
 #chargeBar{background:linear-gradient(90deg,#1fb6e8,#7ff6ff)!important;box-shadow:0 0 8px #29cff4}
 body.labOn #crew{display:none!important}
-body.labOn main #radio{position:fixed!important;z-index:60;left:10px!important;right:auto!important;top:8px!important;width:min(46vw,440px)!important;height:min(31dvh,150px)!important;flex-direction:row!important;gap:6px!important;padding:4px!important;transform:translateY(-135%);transition:transform .5s cubic-bezier(.2,.9,.3,1.15);box-shadow:0 6px 22px #000c,0 0 14px #29cff433!important;background:linear-gradient(120deg,#0d2236f2,#060f1cf2)!important;border:1px solid #6fefff88!important;pointer-events:none}
+body.labOn main #radio{position:fixed!important;z-index:60;left:8px!important;right:auto!important;top:8px!important;bottom:auto!important;width:calc((100vw - var(--rail,25vw)) * .235)!important;height:calc(100dvh - 52px)!important;flex-direction:column!important;gap:4px!important;padding:4px!important;transform:none;box-shadow:0 6px 22px #000c,0 0 14px #29cff433!important;background:linear-gradient(120deg,#0d2236f2,#060f1cf2)!important;border:1px solid #6fefff88!important;pointer-events:none}
 body.labOn main #radio.drop{transform:none}
-body.labOn #radio #portrait{flex:0 0 34%!important;width:34%!important;height:100%!important}
-body.labOn #radio #radioText{position:static!important;flex:1;max-height:none!important;background:none!important;padding:4px 6px!important;display:flex;flex-direction:column;justify-content:center}
+body.labOn #radio #portrait{flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important}
+body.labOn #radio #radioText{position:static!important;flex:0 0 auto;min-height:30%;max-height:none!important;background:none!important;padding:4px 6px!important;display:flex;flex-direction:column;justify-content:center}
 body.labOn #radio #radioText strong{display:flex!important}
-body.labOn #radio #statusBar{font-size:clamp(11px,3.6dvh,15px)!important;line-height:1.35;color:#fff0cf!important}
+body.labOn #radio #statusBar{font-size:clamp(10px,3dvh,13px)!important;line-height:1.35;color:#fff0cf!important}
 @media(orientation:landscape) and (max-height:600px){
  #lab #battery{height:17%!important;padding:4px 8px!important;gap:2px 6px!important;font-size:11px!important;align-content:center}
  #lab #battery span{height:6px}
@@ -387,7 +387,7 @@ body.labOn #radio #statusBar{font-size:clamp(11px,3.6dvh,15px)!important;line-he
  .qb{flex:0 0 calc(25% - 3px)}
  #sellAll{right:var(--pad);width:var(--rw);bottom:calc(15% + 2 * var(--pad));height:14%;font-size:11px}
  #lab #return{height:14%!important;bottom:var(--pad)!important;font-size:12px!important}
- #lab #guide{left:var(--pad)!important;right:auto!important;top:auto!important;bottom:var(--pad)!important;width:auto!important;max-width:calc(var(--field) - 3 * var(--pad));height:auto!important;padding:3px 10px!important;background:#03111dcc!important;border:1px solid #6fefff44!important;border-radius:4px!important;font:700 11px/1.3 monospace!important;pointer-events:none}
+ #lab #guide{left:calc((100vw - var(--rail)) * .235 + 16px)!important;right:auto!important;top:auto!important;bottom:var(--pad)!important;width:auto!important;max-width:calc(var(--field) - 3 * var(--pad));height:auto!important;padding:3px 10px!important;background:#03111dcc!important;border:1px solid #6fefff44!important;border-radius:4px!important;font:700 11px/1.3 monospace!important;pointer-events:none}
  #lab #nextBox{left:calc(var(--field) / 2)!important;right:auto!important;bottom:16%!important;top:auto!important;width:auto!important;height:auto!important;transform:translateX(-50%)!important;padding:8px 18px!important;font-size:13px!important;white-space:nowrap!important}
 }
 </style><main><header><a href="bridge.html" style="color:white;text-decoration:none;padding:7px 3px;white-space:nowrap">‹ 함교</a><div><span id=health></span> <output id=points></output> CR　대기 <output id=sets></output></div></header>
@@ -1116,9 +1116,6 @@ function labSay(id,line,sec=4){
  if(!document.body.classList.contains('labOn'))return
  transmit(id,line)
  $('#statusBar').textContent=line
- const r=$('#radio');r.classList.add('drop')
- clearTimeout(labSayTimer)
- labSayTimer=setTimeout(()=>r.classList.remove('drop'),Math.max(sec*1000,line.length*190))
 }
 function renderSell(){
  const sum=metals.reduce((v,m)=>v+m.value,0)
