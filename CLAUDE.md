@@ -3,7 +3,9 @@
 - **응답 언어: 한국어.**
 - 시작: 2026-12-20. 원래 Codex 앱(ChatGPT 계정 클라우드) 채팅 "대항의시대"에서 만들던 게임을 이어받음.
 - **역할 분담 (사용자 결정 2026-12-20):** Claude Code = 주 코딩. Codex = 이미지 생성·컨셉. Codex 채팅은 클라우드에 있어서 `codex exec/queue`로는 연결 안 됨(이 PC 기록에 없음).
-- 공개 주소(ChatGPT Sites, 링크를 알면 누구나 접속): https://orbit-reina-43.goo9.chatgpt.site
+- **새 공개 주소 (2026-12-20~, GitHub Pages): https://9jinni.github.io/daehang-sidae/** — 저장소 https://github.com/9jinni/daehang-sidae (공개). **게임 파일은 `docs\`**, main 브랜치에 push하면 1분 안팎에 자동 배포.
+  - gh 로그인 정보는 `C:\Users\USER\.config\gh`(환경 변수 `GH_CONFIG_DIR`) + Windows 자격 증명. Claude 앱 안에서는 %APPDATA%가 따로 보여서 기본 위치를 쓰지 않음. 이 저장소의 git 인증 도우미도 그 설정을 씀(`.git/config`).
+- 옛 공개 주소(ChatGPT Sites, Codex만 올릴 수 있음): https://orbit-reina-43.goo9.chatgpt.site
 - `site\` = 2026-12-20에 공개 주소에서 받은 원본 그대로(이미지가 base64로 HTML 안에 들어 있음). `*.nodata.txt`는 이미지 데이터를 뺀 읽기용 사본.
 
 ## 게임 구성 (공개 주소 기준)
