@@ -14,6 +14,10 @@
   `codex exec --skip-git-repo-check --sandbox workspace-write --color never -o <기록>.txt '$imagegen <영어 프롬프트>. Save the image as <경로>.png. ...' < /dev/null` (작업 폴더 C:\SeaTrade, 1장 약 1분, 백그라운드로 돌림)
 - **작업이 끝나면(올리기·배포 확인 뒤) Claude 앱 옆 브라우저 창에 최신 게임을 자동으로 연다**: 공개 주소 https://9jinni.github.io/daehang-sidae/ (바꾼 페이지가 있으면 그 화면으로, 캐시는 강제 새로고침). 사용자가 묻지 않아도 매번.
 
+## 화면 글씨 (사용자 결정 2026-12-20)
+- 게임 화면에 한글을 쓰지 않는다. 아주 쉬운 영어 단어(BRIDGE, REPAIR, MINE, SELL, NEXT…)나 아이콘으로. 레이나 대사도 쉬운 영어.
+- 정제반은 바꿈. 채굴반·함교·수리 화면은 아직 한글(바꿀 차례).
+
 ## 그림 컨셉 (사용자 결정 2026-12-20)
 - **캐릭터(레이나)만 빼고 게임 전체 그림은 함교(cockpit-frame.png) 컨셉으로 통일**: 반실사 회화풍 SF, 짙은 남색·건메탈 금속판(가는 판 이음선·볼트), 청록 홀로그램 빛, 작은 주황 표시등, 어둡고 영화 같은 조명. 만화체·평면 벡터·굵은 검은 외곽선·노랑검정 경고 줄무늬 금지. 글자 없음. 우주는 실제처럼(별 많고 은하, 가까운 것은 드문드문).
 - Codex CLI에 그림을 맡길 때 `-i docs/cockpit-frame.png`로 함교 그림을 붙여 그림체 기준으로 줌(예: `art-in/make-salvage-art.sh`).

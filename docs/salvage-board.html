@@ -465,6 +465,22 @@ html body.labOn #lab #guide{left:50vw!important;transform:translateX(-50%)!impor
 html body.labOn .qb{flex-direction:column!important;justify-content:center;gap:1px!important;text-align:center}
 html body.labOn .qb .rock{width:2.6em;height:2.6em}
 html body.labOn .qb span{align-items:center}
+
+/* 정제반 v5: 박스 칸 12칸(열린 칸만 켜짐), 압축률 ×n, 아이콘 버튼 */
+html body.labOn #queue{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-auto-rows:calc((40.4dvh - 8px) / 3)!important;gap:4px!important;overflow:hidden!important}
+.qs{position:relative;min-width:0;min-height:0;border-radius:3px;box-sizing:border-box}
+.qs.lock{display:grid;place-items:center;background:repeating-linear-gradient(135deg,#0a1520 0 5px,#0d1b28 5px 10px);border:1px solid #2a3d4d;font-size:clamp(10px,3dvh,20px);filter:grayscale(1) brightness(.6)}
+.qs.open{background:radial-gradient(circle,#0e2a3c,#06121e 70%);border:1px dashed #6fefff55;box-shadow:inset 0 0 8px #29cff422}
+html body.labOn .qs.qb{border-width:5px!important;border-image-width:5px!important;padding:0!important;flex-direction:column!important;gap:0!important}
+html body.labOn .qs.qb .rock{width:64%;height:auto;aspect-ratio:1;font-size:inherit}
+html body.labOn .qs.qb small{font:800 clamp(10px,2.8dvh,18px) monospace!important;color:#bff9ff!important;text-shadow:0 0 6px var(--paint)}
+html body.labOn .qs.qb.on{outline:2px solid #7ff3ff;outline-offset:-1px;filter:brightness(1.35)}
+html body.labOn .qs.qb.on small{color:#ffd36b!important}
+.qTest{position:absolute;right:4px;bottom:4px;font:700 10px monospace;padding:2px 6px;border:5px solid transparent;border-image:url(panel-button.webp) 52 fill / 5px stretch;background:none;color:#cdfaff}
+#labNav button i{font-style:normal;font-size:1.3em;line-height:1;color:#7ff3ff}
+#navSell i{color:#ffd36b!important}
+html body.labOn #labNav button{font-size:clamp(8px,2.1dvh,13px)!important;letter-spacing:.02em}
+html body.labOn #labNav button.ico:before{width:1.9em;height:1.9em;position:static;transform:none;opacity:1;z-index:auto}
 </style><main><header><a href="bridge.html" style="color:white;text-decoration:none;padding:7px 3px;white-space:nowrap">‹ 함교</a><div><span id=health></span> <output id=points></output> CR　대기 <output id=sets></output></div></header>
 <section><div><div id=plant><img alt="" draggable="false" id=hangar src="salvage-hangar.webp"><img alt="" draggable="false" id=freighter src="salvage-freighter.webp"><img alt="" draggable="false" id=station src="salvage-station.webp"><button id="skipDock" hidden>건너뛰기 »</button>
 <button id=waiting hidden></button><div id=rail></div><div id=bot>
@@ -476,7 +492,7 @@ html body.labOn .qb span{align-items:center}
 <aside title="세로 5~8개에 각각 1, 2, 5, 20점 · 해당 광석을 모두 비우면 2배"><div class=line><small>함선 창고</small><output id=total></output></div><div id=stock></div>
 <b>자동 입고 조건</b><p>같은 광석을 맨 아래부터 연속로 5개 이상 쌓거나, 맨 아래 가로 한 줄을 맞추세요.</p>
 <p>5개 +1점 · 6개 +2점<br>7개 +5점 · 8개 +20점</p><p>보관함까지 해당 종류를 모두 비우면 점수 2배!</p></aside></section></main>
-<dialog><p>현재 효율 기준으로 미입고 광석과 대기 물량을 포기하고 무작위 광석 <b id=batch></b>개를 새로 받을까요? 창고와 판매금은 유지됩니다. 고장 확률은 새 채굴 15%, 정제 25%입니다. 한 건당 채굴량·분리 속도·정제 수익·충전 효율이 1%p 감소합니다.</p><div class=line><button id=back>취소</button><button id=confirm>새 작업</button></div></dialog><dialog id=manifest></dialog><div id=lab hidden><div id="sRank" hidden role="button" tabindex="0" aria-label="S급 축하 화면 닫기"><div id="sArt"><div><small>REINA　/　항해 안내원</small>오호, 운 좋은데?</div><b>S</b></div></div><div id=guide></div><div id=queue aria-label="정제 대기 박스"></div><button id=sellAll disabled>판매</button><button id=return>채굴반으로</button><div id=labNav><button id=navBridge>함교</button><button id=navRepair>수리반</button><button id=navMine>채굴반</button><button id=navSell disabled>판매</button></div><div id=result hidden></div><button hidden id=nextBox></button><div id=battery>⚡ 함선 에너지<span><i id=chargeBar></i></span><b id=stored></b><b id=gain></b></div><iframe id=reactor title="정제실"></iframe></div>
+<dialog><p>현재 효율 기준으로 미입고 광석과 대기 물량을 포기하고 무작위 광석 <b id=batch></b>개를 새로 받을까요? 창고와 판매금은 유지됩니다. 고장 확률은 새 채굴 15%, 정제 25%입니다. 한 건당 채굴량·분리 속도·정제 수익·충전 효율이 1%p 감소합니다.</p><div class=line><button id=back>취소</button><button id=confirm>새 작업</button></div></dialog><dialog id=manifest></dialog><div id=lab hidden><div id="sRank" hidden role="button" tabindex="0" aria-label="S급 축하 화면 닫기"><div id="sArt"><div><small>REINA　/　NAVIGATOR</small>Wow, lucky!</div><b>S</b></div></div><div id=guide></div><div id=queue aria-label="정제 대기 박스"></div><button id=sellAll disabled>판매</button><button id=return>채굴반으로</button><div id=labNav><button id=navBridge title="Bridge"><i>‹</i>BRIDGE</button><button id=navRepair class=ico data-i=0 title="Repair">REPAIR</button><button id=navMine class=ico data-i=2 title="Mine">MINE</button><button id=navSell disabled title="Sell"><i>$</i>SELL</button></div><div id=result hidden></div><button hidden id=nextBox></button><div id=battery>⚡ ENERGY<span><i id=chargeBar></i></span><b id=stored></b><b id=gain></b></div><iframe id=reactor title="정제실"></iframe></div>
 <script>
 const $=s=>document.querySelector(s),ITEM_TYPES=[['철',1],['레늄',1.5],['오스뮴',2],['이리듐',3],['X-17',4],['X-42',6]].map(([name,factor])=>({name,factor}))
 const colors=['#43baff','#ff724d','#48e49c','#ffd248','#bd82ff','#e2ecff']
@@ -1046,6 +1062,7 @@ function incident(chance){
 let bays=[],metals=[],credits=0,left=0,activeBatch=null
 let capacity=4
 const nameOf=k=>ITEM_TYPES[k].name
+const EN=['Iron','Rhenium','Osmium','Iridium','X-17','X-42'],enName=k=>EN[k]
 function refresh(){
  const full=bays.length>=capacity
  const match=full&&!isAnimating?findVerticalMatch():null
@@ -1200,12 +1217,17 @@ function renderSell(){
  $('#sellAll').disabled=!metals.length
  $('#sellAll').innerHTML=metals.length?'판매 '+metals.length+'개<br>'+sum.toLocaleString()+' CR':'판매할 금속 없음'
  $('#navSell').disabled=!metals.length
- $('#navSell').innerHTML=metals.length?'판매<small>'+(sum>=1e6?(sum/1e6).toFixed(1)+'M':sum>=1e3?Math.round(sum/1e3)+'K':sum)+'</small>':'판매'
- $('#navSell').title=metals.length?metals.length+'개 · '+sum.toLocaleString()+' CR':''
+ $('#navSell').innerHTML=metals.length?'<i>$</i>'+(sum>=1e6?(sum/1e6).toFixed(1)+'M':sum>=1e3?Math.round(sum/1e3)+'K':sum):'<i>$</i>SELL'
+ $('#navSell').title=metals.length?'Sell '+metals.length+' · '+sum.toLocaleString()+' CR':'Sell'
 }
 function renderQueue(){
- const q=$('#queue')
- q.innerHTML=bays.length?bays.map((b,i)=>`<button class="qb${b===activeBatch?' on':''}" data-q="${i}" style="--paint:${colors[b.k]};animation-delay:${i*110}ms">${ore(b.k)}<span><b>${nameOf(b.k)} ×${ITEM_TYPES[b.k].factor}</b><small>${b===activeBatch?'▶ 정제 중':b.n+'개입 · 대기'}</small></span></button>`).join(''):'<div class=qEmpty>박스 없음<button id=testBoxes>테스트 박스</button></div>'
+ const q=$('#queue'),MAXBAY=12
+ q.innerHTML=Array.from({length:MAXBAY},(_,i)=>{
+  const b=bays[i]
+  if(i>=capacity)return '<div class="qs lock" title="Locked · upgrade to open">🔒</div>'
+  if(!b)return '<div class="qs open" title="Empty"></div>'
+  return `<button class="qs qb${b===activeBatch?' on':''}" data-q="${i}" title="${enName(b.k)} · pack ×${b.n}" style="--paint:${colors[b.k]};animation-delay:${i*70}ms">${ore(b.k)}<small>×${b.n}</small></button>`
+ }).join('')+(bays.length?'':'<button id=testBoxes class=qTest title="Test boxes">TEST</button>')
  q.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const t=bays[+b.dataset.q];if(t&&t!==activeBatch)launch(+b.dataset.q)})
  const tb=$('#testBoxes');if(tb)tb.onclick=()=>{if(!efficiency())return alertFault()
   while(bays.length<capacity)bays.push({k:randomItem(),n:5+Math.floor(Math.random()*12)})
@@ -1221,8 +1243,8 @@ function warehouse(){
  $('#reactor').classList.add('idle')
  $('#reactor').srcdoc=LAB.replace('<\/style><main>',LABFIX+'<\/style><main>').replace('__ORE_COUNT__','1').replace('__CARGO_RATE__','1')
  renderQueue()
- $('#guide').textContent=efficiency()?'정제할 박스가 없어요':'생산 정지 · 수리가 필요해요'
- setTimeout(()=>efficiency()?labSay(2,'정제할 박스가 없어요. 채굴반에서 같은 광석을 5개 이상 모아 주세요.'):labSay(4,'설비가 멈췄어요! 수리반을 먼저 불러 주세요.'),500)
+ $('#guide').textContent=efficiency()?'NO BOX':'STOPPED · NEED REPAIR'
+ setTimeout(()=>efficiency()?labSay(2,'No boxes yet. Go mine some ore!'):labSay(4,'The machine stopped! Call repair first.'),500)
 }
 document.body.append($('#labNav'),$('#result'))
 $('#navBridge').onclick=()=>{persist();location.href='bridge.html'}
@@ -1232,7 +1254,7 @@ $('#navSell').onclick=()=>$('#sellAll').click()
 $('#sellAll').onclick=()=>{
  const sum=metals.reduce((v,m)=>v+m.value,0);if(!sum)return
  credits+=sum;metals=[];updateUI();renderSell();persist()
- labSay(3,sum.toLocaleString()+' CR에 팔았어요! 장부에 올려 둘게요.')
+ labSay(3,'Sold! +'+sum.toLocaleString()+' CR')
 }
 let nextTimer
 const rankCard=$('#sRank')
@@ -1266,7 +1288,7 @@ window.generatePower=(hits,tint)=>{
  power+=added
  roundGain+=added
  displayPower()
- if(power===1000&&!fullSaid){fullSaid=true;labSay(6,'함선 에너지가 가득 찼어요!',3)}
+ if(power===1000&&!fullSaid){fullSaid=true;labSay(6,'Energy is full!',3)}
  persist()
 }
 function launch(i){
@@ -1284,9 +1306,9 @@ function launch(i){
  $('#reactor').classList.remove('idle')
  lastGrade=''
  renderQueue()
- setTimeout(()=>labSay(1,labHinted?nameOf(activeBatch.k)+' 박스 '+activeBatch.n+'개입, 투입할게요!':nameOf(activeBatch.k)+' 박스 투입! 길게 눌러 조준하고, 손을 떼면 발사돼요.',labHinted?3:5),350)
+ setTimeout(()=>labSay(1,labHinted?enName(activeBatch.k)+' box in! Pack ×'+activeBatch.n+'.':'Hold to aim. Let go to fire!',labHinted?3:5),350)
  labHinted=true
- $('#guide').textContent=nameOf(activeBatch.k)+' 1 BOX · '+activeBatch.n+'개입 · 효율 '+efficiency()+'% · 길게 눌러 발사'
+ $('#guide').textContent=enName(activeBatch.k)+' · PACK ×'+activeBatch.n+' · HOLD TO AIM'
  $('#reactor').srcdoc=LAB.replace('<\/style><main>',LABFIX+'<\/style><main>').replace('__ORE_COUNT__',String(activeBatch.n)).replace('__CARGO_RATE__',String(boxRate(activeBatch)))
 }
 let resultText=''
@@ -1300,24 +1322,24 @@ window.settle=(grade,price,remaining=1)=>{
  const value=Math.round(price*ITEM_TYPES[b.k].factor*b.n/5*multiplier*efficiency()/100)
  metals.push({...b,grade,remaining,multiplier,value})
  newFault=incident(.25)
- resultText=nameOf(b.k)+' '+grade+'급 · 남은 분자 '+remaining+'개 · ×'+multiplier.toLocaleString()+' · '+value.toLocaleString()+' CR'
+ resultText=enName(b.k)+' · '+grade+' · ×'+multiplier.toLocaleString()+' · '+value.toLocaleString()+' CR'
  activeBatch=null
  updateUI();renderQueue();renderSell()
- const face={S:[3,'S급 합금! 대박이에요, 함장님!'],A:[3,'A급! 훌륭해요.'],B:[1,'B급이에요. 나쁘지 않아요.'],C:[2,'C급… 다음엔 더 모아 봐요.'],D:[2,'D급이네요. 조준을 조금만 더!'],E:[5,'E급이에요… 다음엔 잘될 거예요.']}[grade]||[1,grade+'급 회수!']
+ const face={S:[3,'S rank! Amazing!'],A:[3,'A rank! Great job!'],B:[1,'B rank. Not bad!'],C:[2,'C rank. More hits next time.'],D:[2,'D rank. Aim better!'],E:[5,'E rank... Next time!']}[grade]||[1,grade+' rank!']
  setTimeout(()=>labSay(face[0],face[1]+' '+value.toLocaleString()+' CR',4),grade==='S'?4700:900)
- if(newFault)setTimeout(()=>labSay(4,'정제 중에 고장이 났어요! 효율 '+efficiency()+'%예요.',4),grade==='S'?9200:5400)
+ if(newFault)setTimeout(()=>labSay(4,'Oh no, something broke! Power '+efficiency()+'%.',4),grade==='S'?9200:5400)
  if(grade==='S')revealTimer=setTimeout(()=>{
    rankCard.hidden=false
    closeTimer=setTimeout(dismissRank,3200)
  },remaining>1?2800:1450)
  nextTimer=setTimeout(()=>{
-  $('#nextBox').textContent=!efficiency()?'⚠ 100건 · 생산 정지':newFault?'⚠ 고장 +1 · 효율 '+efficiency()+'% · '+(bays.length?'다음 박스':'채굴반으로'):bays.length?'다음 박스 · '+nameOf(bays[0].k)+'　('+bays.length+'개 남음) ›':'정제 완료 · 채굴반으로'
+  $('#nextBox').textContent=!efficiency()?'⚠ STOPPED':newFault?'⚠ BROKEN · '+efficiency()+'% · '+(bays.length?'NEXT ›':'MINE ›'):bays.length?'NEXT BOX ›':'ALL DONE · MINE ›'
   $('#nextBox').hidden=false
  },1800)
 }
 window.report=msg=>{
- $('#guide').textContent=msg.replace(/ · [SABCDE]급.*$/,'')
- if(msg.startsWith('빗나')&&Date.now()-lastMiss>9000){lastMiss=Date.now();labSay(5,'앗, 빗나갔어요. 다시 조준해 봐요.',2.6)}
+ $('#guide').textContent=msg.startsWith('빗나')?'MISS':(msg.match(/충돌 (\d+)회/)?'HITS '+msg.match(/충돌 (\d+)회/)[1]:msg)
+ if(msg.startsWith('빗나')&&Date.now()-lastMiss>9000){lastMiss=Date.now();labSay(5,'Oops, a miss. Try again!',2.6)}
  const g=(msg.match(/· ([SABCDE])급/)||[])[1]
 }
 $('#nextBox').onclick=()=>{
