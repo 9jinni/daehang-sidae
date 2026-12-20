@@ -66,6 +66,7 @@ function setKey(e,down){
  e.preventDefault?.()
 }
 addEventListener('keydown',e=>setKey(e,true))
+addEventListener('message',e=>{const d=e.data;if(d&&d.wideKey)setKey({key:d.key},d.wideKey==='keydown')})   // 바깥 틀(index.html)에서 넘어온 키
 addEventListener('keyup',e=>setKey(e,false))
 addEventListener('blur',()=>{for(const k in held)held[k]=false})
 addEventListener('pointerdown',()=>focus())

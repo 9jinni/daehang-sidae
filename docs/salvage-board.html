@@ -379,14 +379,15 @@ function fillAddedSlots(n){
 
         let lastRadio='',radioTimer;
 const guide=document.getElementById('reinaFeed')
+// 레이나 창과는 postMessage로 말함 (파일을 더블클릭해 열어도 동작)
 function transmit(id,line){
  const actor=guide.contentWindow
- if(!actor?.setState)return
+ if(!actor)return
  clearTimeout(radioTimer)
- actor.setState(id);actor.say(line)
- radioTimer=setTimeout(()=>actor.setState(0),Math.max(3400,line.length*320))
+ actor.postMessage({reina:['setState',id]},'*');actor.postMessage({reina:['say',line]},'*')
+ radioTimer=setTimeout(()=>actor.postMessage({reina:['setState',0]},'*'),Math.max(3400,line.length*320))
 }
-guide.onload=()=>{if(guide.contentWindow.setState){guide.style.opacity=1;transmit(1,'함장님, 통신 연결됐어요.')}}
+guide.onload=()=>{guide.style.opacity=1;transmit(1,'함장님, 통신 연결됐어요.')}
 function setStatus(msg, colorClass = 'text-slate-200') {
             const bar = document.getElementById('statusBar');
             if (!bar) return;

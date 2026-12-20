@@ -14,8 +14,10 @@ layout()
 addEventListener('resize',layout)
 window.visualViewport?.addEventListener('resize',layout)
 // Keyboard goes to the game page even before it has been clicked.
-screenGame.addEventListener('load',()=>{try{screenGame.contentWindow.focus()}catch(e){}})
+// 파일을 더블클릭해 열 때(file://)는 창끼리 직접 못 건드리므로 postMessage로 키를 넘김
+screenGame.addEventListener('load',()=>{screenGame.focus();try{screenGame.contentWindow.focus()}catch(e){}})
 for(const type of ['keydown','keyup'])addEventListener(type,e=>{
- try{screenGame.contentWindow.dispatchEvent(new KeyboardEvent(type,{key:e.key,code:e.code,repeat:e.repeat}))}catch(err){}
+ screenGame.contentWindow?.postMessage({wideKey:type,key:e.key,code:e.code,repeat:e.repeat},'*')
+ if(e.key===' '||e.key.startsWith('Arrow'))e.preventDefault()
 })
 screenGame.src=(location.hash.startsWith('#m')||location.hash==='#assembly'?'repair-board.html':screenGame.dataset.page)+location.search+location.hash

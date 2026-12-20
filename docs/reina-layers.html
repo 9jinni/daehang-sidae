@@ -504,6 +504,7 @@ function frame(now){
 useSet('default'); addEventListener('resize', fit); fit(); setState(0);
 requestAnimationFrame(frame);
 window.setState = setState;window.say=say;
+addEventListener('message',e=>{const m=e.data&&e.data.reina;if(!m)return;if(m[0]==='setState')setState(m[1]);else if(m[0]==='say')say(m[1])});
 window.__dbg = { G, SETS: Object.keys(SETS), get active(){return curSet},get state(){ return ST.id; } };
 })();
 </script>
