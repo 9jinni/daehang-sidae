@@ -51,11 +51,11 @@ function statusLight(){
  ship.firstElementChild.textContent=n?'⚠ 수리 '+n:'수리 연습'
 }
 onpageshow=onstorage=statusLight;statusLight()
-// ── 조종(비행기식): W 추진 · D 감속/후진 · A 상승 · S 하강 · Q/E 또는 ←/→ 선회 · ↑/↓ 상승/하강 ──
+// ── 조종(비행기식): Shift 누르는 동안 가속(떼면 감속) · A 상승 · S 하강 · Q/E 또는 ←/→ 선회 · ↑/↓ 상승/하강 ──
 const ctx=document.querySelector('canvas').getContext('2d')
 ctx.clip(new Path2D("M0 0H66L460 149L590 470L516 560L0 639Z M476 0H1115L925 530H672Z M1202 0H1600V639L1080 560L1006 470L1140 149Z"))
 const CX=800,CY=262,FOCAL=520,SPREAD=3.2
-const KEYS={w:'fwd',d:'back',a:'climb',arrowup:'climb',s:'dive',arrowdown:'dive',q:'left',arrowleft:'left',e:'right',arrowright:'right'}
+const KEYS={shift:'fwd',a:'climb',arrowup:'climb',s:'dive',arrowdown:'dive',q:'left',arrowleft:'left',e:'right',arrowright:'right'}
 const held={fwd:false,back:false,climb:false,dive:false,left:false,right:false}
 const ship={speed:.06,turn:0,roll:0,pitch:0}          // speed: 1 = 최대 추진, 음수 = 후진
 const MAX_FWD=1,MAX_BACK=-.3,CRUISE=.06
@@ -112,7 +112,7 @@ function fly(now){
  // 추진: 누르는 동안 가속, 떼면 순항 속도로 천천히 돌아감
  if(held.fwd)ship.speed=Math.min(MAX_FWD,ship.speed+.55*dt)
  else if(held.back)ship.speed=Math.max(MAX_BACK,ship.speed-.7*dt)
- else ship.speed+=(CRUISE-ship.speed)*Math.min(1,.35*dt)
+ else ship.speed+=(CRUISE-ship.speed)*Math.min(1,.8*dt)   // Shift를 떼면 순항 속도까지 줄어듦
  // 선회: 부드럽게 붙고 풀림, 몸체는 도는 쪽으로 살짝 기욺(롤)
  const want=(held.right?1:0)-(held.left?1:0)
  ship.turn+=(want-ship.turn)*Math.min(1,4*dt)
@@ -168,7 +168,7 @@ function fly(now){
  const pct=Math.round(ship.speed*100)
  const turnTxt=(ship.turn<-.15?'◀ 좌선회 ':ship.turn>.15?'우선회 ▶ ':'')+(ship.pitch>.15?'▲ 상승':ship.pitch<-.15?'▼ 하강':'')
  const alt=Math.round(elevation*1000)
- hud.innerHTML=(pct<0?'후진 '+(-pct):'추진 '+pct)+'%　고도 '+alt+'　'+turnTxt+'<br><small style="opacity:.6;font-size:.75em">W 추진 · D 감속 · A 상승 · S 하강 · Q/E 선회</small>'
+ hud.innerHTML=(pct<0?'후진 '+(-pct):'추진 '+pct)+'%　고도 '+alt+'　'+turnTxt+'<br><small style="opacity:.6;font-size:.75em">Shift 가속 · A 상승 · S 하강 · Q/E 선회</small>'
 }
 requestAnimationFrame(fly)
 </script></html>
