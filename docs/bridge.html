@@ -85,7 +85,10 @@ addEventListener('mousedown',e=>{if(e.button===0&&map.hidden&&!e.target.closest?
 addEventListener('mouseup',e=>{if(e.button===0)held.fire=false})
 addEventListener('contextmenu',e=>e.preventDefault())
 function newStar(z){return{x:(Math.random()*2-1)*SPREAD,y:(Math.random()*2-1)*SPREAD*.6,z:z??Math.random()*.98+.02,px:null,py:null}}
-const stars=Array.from({length:45},()=>newStar())   // 별이 아니라 소행성 지대의 가까운 먼지 알갱이
+const stars=Array.from({length:110},()=>newStar())
+// 전속력 빛줄기: 각도 a(가운데 위아래는 피함), 반지름 r에서 바깥으로 달림
+function newWarp(){let a;do{a=Math.random()*Math.PI*2}while(Math.abs(Math.cos(a))<.35&&Math.random()<.7);return{a,r:260+Math.random()*500,v:Math.random()}}
+const warp=Array.from({length:120},newWarp)   // 별이 아니라 소행성 지대의 가까운 먼지 알갱이
 // ── 원경 = 우주 구(360°) 3겹. 어느 쪽으로 돌거나 뒤집혀도 하늘이 이어지고,
 //    세 겹 모두 무한히 먼 하늘이라 함께 고정되어 있고, 깊이감은 밝기·크기 차이로만 냄 ──
 // 겹마다 정거원통 그림(2048×1024)을 코드로 한 번 그림. 천체(행성·은하)는 없음
@@ -284,7 +287,7 @@ function drawSignal(dt){
    ctx.shadowBlur=0;ctx.strokeStyle=g.t<12?'#ff7a5a':g.col;ctx.lineWidth=3;ctx.globalAlpha=.9
    ctx.beginPath();ctx.arc(sx,sy,R*1.6+18,-Math.PI/2,-Math.PI/2+Math.PI*2*g.t/g.max);ctx.stroke()
    ctx.fillStyle='#eaffff';ctx.font='bold 15px monospace';ctx.textAlign='center'
-   ctx.fillText(g.name+' · '+Math.ceil(g.t)+'s · '+Math.ceil(g.D*10)+'km',sx,sy+R*1.6+40)
+   ctx.fillText(g.name+' · '+Math.ceil(g.t)+'s · '+(g.D*.5625).toFixed(1)+' LS',sx,sy+R*1.6+40)
    ctx.restore()
    return
   }
@@ -349,7 +352,7 @@ mainEl.insertAdjacentHTML('beforeend',`
 <div class="hud" id="keys">MOUSE aim · CLICK fire · W/S speed · A/D turn · SPACE fire</div>
 <div class="hud" id="sub"></div>
 <div class="hud" id="comm"><div class="face"><iframe id="reinaFeed" tabindex="-1" title="Reina radio"></iframe></div><div class="side"><span><i class="ic i4"></i>REINA<br>RADIO</span><div class="wave">${[1,2,3,4,5,6].map(n=>`<i style="animation-delay:-${n*.13}s"></i>`).join('')}</div></div></div>
-<div class="hud" id="thrust"><div class="ring"></div><b>0</b><small><i class="ic i2"></i>THRUST %</small><small style="margin-top:.2cqw" id="alt">ALT 0</small></div>
+<div class="hud" id="thrust"><div class="ring"></div><b>0</b><small><i class="ic i2"></i>LIGHT SPEED</small><small style="margin-top:.2cqw" id="alt">ALT 0</small></div>
 <div class="hud" id="weapon"><i class="ic i3"></i>LASER<div class="heat"><i></i></div><span id="wstate">READY</span><br>HITS <b id="score">0</b></div>`)
 mainEl.append(map)   // 지도는 HUD 위에
 const $h=id=>document.getElementById(id)
@@ -406,7 +409,7 @@ function fly(now){
   const y=o.y*cp+o.z*sp;o.z=-o.y*sp+o.z*cp;o.y=y}
  // 흔들림(충돌)
  ship.shake=Math.max(0,ship.shake-dt)
- const sh=ship.shake*14
+ const sh=ship.shake*14+Math.max(0,ship.speed-.85)*10   // 전속력에선 선체가 살짝 떨림
  mainEl.style.transform=sh?`translate(${(Math.random()-.5)*sh}px,${(Math.random()-.5)*sh}px)`:''
  ctx.clearRect(0,0,1600,900)
  ctx.save()
@@ -427,15 +430,34 @@ function fly(now){
   const sx=CX+s.x/s.z*FOCAL, sy=CY+s.y/s.z*FOCAL
   const near=1-s.z
   ctx.globalAlpha=Math.min(.7,.06+near*near*.8)
-  if(streak&&s.px!==null){
-   ctx.lineWidth=.5+near*1.4
-   ctx.beginPath();ctx.moveTo(s.px,s.py);ctx.lineTo(sx,sy);ctx.stroke()
+  if(streak){
+   const L=.015+.3*ship.speed*ship.speed,tx=CX+s.x/(s.z+L)*FOCAL,ty=CY+s.y/(s.z+L)*FOCAL   // 빠를수록 꼬리가 길어짐
+   ctx.lineWidth=.5+near*1.6;ctx.globalAlpha=Math.min(.85,(.06+near*near*.8)*(1+ship.speed))
+   ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(sx,sy);ctx.stroke()
   }else{
    ctx.beginPath();ctx.arc(sx,sy,.3+near*near*1.4,0,7);ctx.fill()
   }
   s.px=sx;s.py=sy
  }
  ctx.globalAlpha=1
+ // 전속력(60% 넘으면 점점) 빛줄기: 가운데는 비우고 양옆·위아래 가장자리로 길게 지나감
+ const wk=Math.max(0,(ship.speed-.6)/.4)
+ if(wk>0){
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round'
+  for(const w of warp){
+   w.r+=(900+w.v*1400)*ship.speed*dt
+   if(w.r>1100){Object.assign(w,newWarp());continue}
+   const len=(110+w.v*420)*wk*(w.r/600),c=Math.cos(w.a),sn=Math.sin(w.a)
+   const x1=CX+c*w.r,y1=CY+sn*w.r*.62,x2=CX+c*(w.r+len),y2=CY+sn*(w.r+len)*.62
+   const gr=ctx.createLinearGradient(x1,y1,x2,y2);gr.addColorStop(0,'#7ff6ff00');gr.addColorStop(1,w.v>.7?'#ffffff':'#9ff4ff')
+   ctx.strokeStyle=gr;ctx.globalAlpha=Math.min(1,wk*(.55+w.v*.6))*Math.min(1,(w.r-260)/150);ctx.lineWidth=1.2+w.v*3.2
+   ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()
+  }
+  // 가장자리 푸른 빛(속도 번짐)
+  const vg=ctx.createRadialGradient(CX,CY,350,CX,CY,950);vg.addColorStop(0,'#29cff400');vg.addColorStop(1,'#29cff4'+Math.round(wk*60).toString(16).padStart(2,'0'))
+  ctx.globalAlpha=1;ctx.fillStyle=vg;ctx.fillRect(-200,-200,2000,1200)
+  ctx.restore()
+ }
  if(signal){const y0=-signal.y;const o={x:signal.x,y:y0,z:signal.z};turnWith(o);signal.x=o.x;signal.y=-o.y;signal.z=o.z}
  drawSignal(dt)
  // 소행성: 멀리서 점점 다가옴(가까운 것을 나중에 그림)
@@ -522,7 +544,7 @@ function fly(now){
  // HUD 갱신
  const pct=Math.round(ship.speed*100)
  $h('thrust').firstElementChild.style.setProperty('--p',pct)
- $h('thrust').querySelector('b').textContent=pct
+ $h('thrust').querySelector('b').textContent=(ship.speed*.9).toFixed(2)+'c'   // 빛의 속도 기준, 전속력 0.90c
  $h('alt').textContent='ALT '+Math.round(elevation*1000)+(ship.pitch>.15?' ▲':ship.pitch<-.15?' ▼':'')
  const segs=Math.ceil(ship.hull/10)
  hullBars.forEach((b,i)=>b.classList.toggle('off',i>=segs))
