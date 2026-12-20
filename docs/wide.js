@@ -13,4 +13,9 @@ function layout(){
 layout()
 addEventListener('resize',layout)
 window.visualViewport?.addEventListener('resize',layout)
+// Keyboard goes to the game page even before it has been clicked.
+screenGame.addEventListener('load',()=>{try{screenGame.contentWindow.focus()}catch(e){}})
+for(const type of ['keydown','keyup'])addEventListener(type,e=>{
+ try{screenGame.contentWindow.dispatchEvent(new KeyboardEvent(type,{key:e.key,code:e.code,repeat:e.repeat}))}catch(err){}
+})
 screenGame.src=(location.hash.startsWith('#m')||location.hash==='#assembly'?'repair-board.html':screenGame.dataset.page)+location.search+location.hash

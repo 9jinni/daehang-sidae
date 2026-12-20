@@ -47,19 +47,116 @@ function statusLight(){
  ship.firstElementChild.textContent=n?'⚠ 수리 '+n:'수리 연습'
 }
 onpageshow=onstorage=statusLight;statusLight()
+// ── 조종: W 추진 · S 감속/후진 · A/D 선회 (방향키도 됨) ──
 const ctx=document.querySelector('canvas').getContext('2d')
 ctx.clip(new Path2D("M0 0H66L460 149L590 470L516 560L0 639Z M476 0H1115L925 530H672Z M1202 0H1600V639L1080 560L1006 470L1140 149Z"))
-const stars=Array.from({length:540},()=>[Math.random()*1800,Math.random()*740,Math.random()**3])
-function fly(ms){
- requestAnimationFrame(fly)
- if(!map.hidden)return
- ctx.clearRect(0,0,1600,900)
- ctx.fillStyle='#e2f8ff'
- for(const [x,y,d] of stars){
- let p=(x+ms*(.003+.033*d))%1800-100
- ctx.globalAlpha=.23+.58*d+.14*Math.sin(x+ms*.002)
- ctx.beginPath();ctx.arc(p,y,.5+1.25*d,0,7);ctx.fill()
+const CX=800,CY=262,FOCAL=520,SPREAD=3.2
+const KEYS={w:'up',arrowup:'up',s:'down',arrowdown:'down',a:'left',arrowleft:'left',d:'right',arrowright:'right'}
+const held={up:false,down:false,left:false,right:false}
+const ship={speed:.06,turn:0,roll:0}          // speed: 1 = 최대 추진, 음수 = 후진
+const MAX_FWD=1,MAX_BACK=-.3,CRUISE=.06
+function setKey(e,down){
+ const k=KEYS[e.key?.toLowerCase()]
+ if(!k||!map.hidden)return
+ held[k]=down
+ e.preventDefault?.()
+}
+addEventListener('keydown',e=>setKey(e,true))
+addEventListener('keyup',e=>setKey(e,false))
+addEventListener('blur',()=>{for(const k in held)held[k]=false})
+addEventListener('pointerdown',()=>focus())
+function newStar(z){return{x:(Math.random()*2-1)*SPREAD,y:(Math.random()*2-1)*SPREAD*.6,z:z??Math.random()*.98+.02,px:null,py:null}}
+const stars=Array.from({length:700},()=>newStar())
+// 창밖 원경(은하수 띠 + 먼 별)을 한 번 그려 두고, 선회하면 옆으로 돌림 (가로로 이어지는 파노라마)
+const PANO_W=4800,PANO_H=900
+const pano=document.createElement('canvas');pano.width=PANO_W;pano.height=PANO_H
+{
+ const p=pano.getContext('2d')
+ const g=p.createLinearGradient(0,0,0,PANO_H);g.addColorStop(0,'#01040b');g.addColorStop(.5,'#030b1a');g.addColorStop(1,'#01040b')
+ p.fillStyle=g;p.fillRect(0,0,PANO_W,PANO_H)
+ const band=x=>PANO_H*.45+Math.sin(x/PANO_W*Math.PI*2)*PANO_H*.18+Math.sin(x/PANO_W*Math.PI*6+1)*40
+ p.globalCompositeOperation='lighter'
+ const tones=['#1d6fb8','#2a9fd8','#5a3ca8','#b04a9a','#3fd1e8']
+ for(let i=0;i<900;i++){        // 은하수 먼지 구름
+  const x=Math.random()*PANO_W, y=band(x)+(Math.random()-.5)*(Math.random()*260)
+  const r=20+Math.random()*120
+  const c=p.createRadialGradient(x,y,0,x,y,r)
+  c.addColorStop(0,tones[i%tones.length]+'33');c.addColorStop(1,'#00000000')
+  p.fillStyle=c
+  for(const dx of [-PANO_W,0,PANO_W]){p.beginPath();p.arc(x+dx,y,r,0,7);p.fill()}
  }
+ for(let i=0;i<5200;i++){       // 먼 별 (움직이지 않는 작은 점)
+  const x=Math.random()*PANO_W, nearBand=Math.random()<.5
+  const y=nearBand?band(x)+(Math.random()-.5)*220:Math.random()*PANO_H
+  const b=Math.random()
+  p.fillStyle=b>.97?'#ffe3b0':b>.9?'#bfe6ff':'#dfefff'
+  p.globalAlpha=.25+b*.6
+  p.fillRect(x,y,b>.95?2:1,b>.95?2:1)
+ }
+ p.globalAlpha=1
+}
+let heading=0                    // 누적 선회 각도(파노라마 위치)
+const hud=document.createElement('div')
+hud.style.cssText='position:absolute;left:50%;top:2.2%;transform:translateX(-50%);font:bold 1.15cqw monospace;letter-spacing:.12em;color:#a4faff;text-shadow:0 0 8px #29cff4;white-space:nowrap;pointer-events:none;text-align:center'
+document.querySelector('main').append(hud)
+let last=performance.now()
+function fly(now){
+ requestAnimationFrame(fly)
+ const dt=Math.min(.05,(now-last)/1000);last=now
+ if(!map.hidden)return
+ // 추진: 누르는 동안 가속, 떼면 순항 속도로 천천히 돌아감
+ if(held.up)ship.speed=Math.min(MAX_FWD,ship.speed+.55*dt)
+ else if(held.down)ship.speed=Math.max(MAX_BACK,ship.speed-.7*dt)
+ else ship.speed+=(CRUISE-ship.speed)*Math.min(1,.35*dt)
+ // 선회: 부드럽게 붙고 풀림, 몸체는 도는 쪽으로 살짝 기욺(롤)
+ const want=(held.right?1:0)-(held.left?1:0)
+ ship.turn+=(want-ship.turn)*Math.min(1,4*dt)
+ ship.roll+=(ship.turn*.09-ship.roll)*Math.min(1,3*dt)
+ const move=ship.speed*1.6*dt, yaw=ship.turn*.9*dt
+ heading+=yaw
+ ctx.clearRect(0,0,1600,900)
+ ctx.save()
+ ctx.translate(CX,CY);ctx.rotate(-ship.roll);ctx.translate(-CX,-CY)
+ // 원경: 선회하면 옆으로 흐르고, 빠를수록 살짝 당겨 보임
+ const zoom=1+Math.max(0,ship.speed)*.06
+ const off=((heading*FOCAL*SPREAD*.35)%PANO_W+PANO_W)%PANO_W
+ ctx.save()
+ ctx.translate(CX,CY);ctx.scale(zoom,zoom);ctx.translate(-CX,-CY)
+ for(const base of [-off,-off+PANO_W])ctx.drawImage(pano,base-800,0)
+ ctx.restore()
+ ctx.strokeStyle=ctx.fillStyle='#e2f8ff'
+ const streak=Math.abs(ship.speed)>.25
+ for(const s of stars){
+  s.z-=move
+  s.x-=yaw*s.z*SPREAD          // 선회하면 모든 별이 같은 각도로 옆으로 흐름
+  if(s.z<.02||s.z>1||Math.abs(s.x)>SPREAD*1.2){
+   Object.assign(s,newStar(ship.speed>=0?1:.03+Math.random()*.1))
+   if(Math.abs(s.x)>SPREAD*1.2)s.x=-Math.sign(yaw||1)*SPREAD*(.9+Math.random()*.2)
+   continue
+  }
+  const sx=CX+s.x/s.z*FOCAL, sy=CY+s.y/s.z*FOCAL
+  const near=1-s.z
+  ctx.globalAlpha=Math.min(1,.3+near*near*1.2)
+  if(streak&&s.px!==null){
+   ctx.lineWidth=.8+near*2.6
+   ctx.beginPath();ctx.moveTo(s.px,s.py);ctx.lineTo(sx,sy);ctx.stroke()
+  }else{
+   ctx.beginPath();ctx.arc(sx,sy,.4+near*near*2,0,7);ctx.fill()
+  }
+  s.px=sx;s.py=sy
+ }
+ ctx.restore()
+ // 앞 유리 조준 표시(그림에 있던 것을 우주 위에 다시 그림), 선회하면 반대쪽으로 살짝 밀림
+ const rx=CX-ship.turn*18, ry=CY-28
+ ctx.save();ctx.strokeStyle='#6fefff';ctx.shadowColor='#29cff4';ctx.shadowBlur=10;ctx.globalAlpha=.75;ctx.lineWidth=2.5
+ ctx.beginPath();ctx.arc(rx,ry,40,0,7);ctx.stroke()
+ ctx.beginPath();ctx.arc(rx,ry,8,0,7);ctx.stroke()
+ for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){ctx.beginPath();ctx.moveTo(rx+Math.cos(a)*26,ry+Math.sin(a)*26);ctx.lineTo(rx+Math.cos(a)*54,ry+Math.sin(a)*54);ctx.stroke()}
+ for(const side of [-1,1]){ctx.beginPath();ctx.arc(rx,ry,130,side>0?-.45:Math.PI-.45,side>0?.45:Math.PI+.45);ctx.stroke()}
+ ctx.restore()
+ const pct=Math.round(ship.speed*100)
+ const turnTxt=ship.turn<-.15?'◀ 좌선회':ship.turn>.15?'우선회 ▶':''
+ hud.innerHTML=(pct<0?'후진 '+(-pct):'추진 '+pct)+'%　'+turnTxt+'<br><small style="opacity:.6;font-size:.75em">W 추진 · S 감속 · A/D 선회</small>'
 }
 requestAnimationFrame(fly)
 </script></html>
