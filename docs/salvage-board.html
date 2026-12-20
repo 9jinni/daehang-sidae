@@ -1051,10 +1051,8 @@ function incident(chance){
  const completed=repairsPaid+faults.length
  const limit=completed<2?10:completed<5?60:completed<10?500:10000
  let n=1+Math.floor(Math.random()*limit)
- if(Math.random()<.4&&faults.filter(f=>f.n>10000).length<16){
-  n=10001+Math.floor(Math.random()*16)
-  while(faults.some(f=>f.n===n))n=10001+(n-10000)%16
- }else while(faults.some(f=>f.n===n))n=n%10000+1
+ // 수리 문제는 엔진 → 프로펠러·레이더·펌프 방식(1~10000번)만. 조립식(10001번~)은 안 냄
+ while(faults.some(f=>f.n===n))n=n%10000+1
  faults.push({id:Date.now()+':'+n,n,spent:0,fill:{}})
  repairLabel()
  return true

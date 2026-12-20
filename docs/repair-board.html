@@ -879,6 +879,10 @@ function makePartMesh(s, p, mat){if(p.kind==='assembly')return Kit.part(p.k,mat)
   return makeCrank(p.arm, mat);
 }
 const ship=()=>JSON.parse(localStorage.voyage1||'{}')
+// 예전 저장의 조립식(10001번~) 고장은 엔진 방식 문제로 바꿔 줌(놓았던 부품은 비움)
+;(()=>{const v=ship();if(!v.faults?.some(f=>f.n>10000))return
+ for(const f of v.faults)if(f.n>10000){let t=1+Math.floor(Math.random()*60);while(v.faults.some(x=>x.n===t))t=t%10000+1;f.n=t;f.fill={}}
+ localStorage.voyage1=JSON.stringify(v)})()
 let job=ship().faults?.[0],closed=false
 const fee=1000
 function budget(){
