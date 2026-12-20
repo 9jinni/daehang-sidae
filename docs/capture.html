@@ -1,11 +1,11 @@
 <!doctype html><html lang="ko"><meta charset=utf-8><title>Capture</title>
-<!-- 채집 미니게임: 함교에서 빛나는 신호에 다가가면 들어옴.
-     겹겹이 쌓인 바위 층을 레이저(왼쪽 클릭)로 깎아 결정을 드러내고, 결정 체력을 알맞게 깎은 뒤
-     집게 로봇(오른쪽 클릭)으로 잡는다. 너무 쏘면 결정이 깨지고, 덜 쏘면 빠져나간다.
-     레이저·집게는 함선 에너지를 쓰고, 캐치 실패는 에너지를 더 잃는다.
-     퍼즐 규칙: 균열선(약점을 쏘면 덩어리째 떨어짐) · 가스 주머니(터지면 주변이 날아감) · 열 전도(결정 근처를 쏘면 결정도 다침)
-     · 합금 판(레이저가 안 먹힘, 주변을 깎으면 떨어짐) · 시작 3초 스캔. 신호 종류마다 비율이 다름.
-     결과(얻은 금속·쓴 에너지)는 localStorage.capturePending에 남기고, 채굴반이 열릴 때 저장에 합친다. -->
+<!-- 채집 미니게임 (액션판): 함교에서 빛나는 신호에 다가가면 들어옴.
+     오른쪽 클릭(누르고 있기) = 레이저: 겹겹 바위를 부수면 파편이 사방으로 튐. 가스 주머니는 터지며 더 세게 날림.
+     파편은 두 종류: 돈 되는 광물(밝게 빛나는 색) / 돈 안 되는 돌(칙칙한 회갈색, 빨아들이면 팔이 막히고 에너지 손해).
+     왼쪽 클릭(누르고 있기) = 로봇 팔: 조준점을 따라가며 근처 파편을 빨아들임. 화면 밖으로 날아간 광물은 잃음.
+     가운데 결정을 드러내고 레이저로 깨면 비싼 보석이 빠르게 튐 → 재빨리 잡기.
+     레이저·팔은 함선 에너지 사용. 결과(얻은 금속·쓴 에너지)는 localStorage.capturePending에 남기고, 채굴반이 열릴 때 저장에 합친다.
+     단계: localStorage.captureLevel(성공 횟수) 0·1 = 연습(파편 느림·흡수 범위 넓음·시간 넉넉), 2 이상 = 본게임. -->
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#02070d;color:#cefbff;font-family:monospace;overflow:hidden;user-select:none}
@@ -13,26 +13,21 @@ main{position:absolute;inset:0;container-type:inline-size;overflow:hidden;cursor
 canvas{position:absolute;inset:0;width:100%;height:100%}
 #frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .hud{position:absolute;pointer-events:none;color:#a4faff;text-shadow:0 0 6px #29cff4}
-#title{left:50%;top:3%;transform:translateX(-50%);text-align:center;font:bold 1.05cqw monospace;letter-spacing:.2em;width:30cqw}
+#title{left:50%;top:3%;transform:translateX(-50%);text-align:center;font:bold 1.05cqw monospace;letter-spacing:.2em;width:34cqw}
 #title .bar{height:.6cqw;margin-top:.3cqw;border:1px solid #6fefff88;background:#02121e99;border-radius:3px;overflow:hidden}
 #title .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff6a3d,#ffd25e,#7ff6ff);transition:width .2s linear}
-#shots{left:5%;top:56%;width:12cqw;font:bold .85cqw monospace;letter-spacing:.12em}
-#shots b{display:block;font-size:1.5cqw;letter-spacing:.15em;color:#eaffff}#shots.none b{color:#ff8a6a}
+#help{left:50%;top:10.5%;transform:translateX(-50%);font-size:.72cqw;opacity:.65;white-space:nowrap}
+#sub{left:50%;top:15.5%;transform:translateX(-50%);width:max-content;max-width:42cqw;font:bold 1.05cqw sans-serif;color:#eaffff;background:#010a12c4;padding:.35cqw .9cqw;border-left:3px solid #ffc860;opacity:0;transition:opacity .25s;text-align:center;display:flex;gap:.6cqw;align-items:center}
+#sub.on{opacity:1}#sub b{color:#ffc860}
+#sub i{flex:none;width:2.6cqw;height:2.6cqw;border-radius:3px;border:1px solid #6fefff66;background:#0a1d2a url(reina-comm.png) 50% 28%/160% auto no-repeat}
 #energy{left:5%;top:38%;width:11cqw;font:bold .85cqw monospace;letter-spacing:.12em}
 #energy .bar{height:.8cqw;margin:.3cqw 0;border:1px solid #6fefff88;background:#02121e99}
 #energy .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fc6e6,#bffcff);box-shadow:0 0 6px #29cff4}
 #energy.low{color:#ff8a6a}#energy.low .bar i{background:linear-gradient(90deg,#e6452f,#ffc4b6)}
 #energy b{font-size:1.4cqw;color:#eaffff}
-#help{left:50%;top:10.5%;transform:translateX(-50%);font-size:.72cqw;opacity:.6;white-space:nowrap}
-#sub{left:50%;top:15.5%;transform:translateX(-50%);width:max-content;max-width:40cqw;font:bold 1.05cqw sans-serif;color:#eaffff;background:#010a12c4;padding:.35cqw .9cqw;border-left:3px solid #ffc860;opacity:0;transition:opacity .25s;text-align:center;display:flex;gap:.6cqw;align-items:center}
-#sub.on{opacity:1}#sub b{color:#ffc860}
-#sub i{flex:none;width:2.6cqw;height:2.6cqw;border-radius:3px;border:1px solid #6fefff66;background:#0a1d2a url(reina-comm.png) 50% 28%/160% auto no-repeat}
-#gauge{right:5%;top:36%;width:11cqw;font:bold .85cqw monospace;letter-spacing:.12em;text-align:right}
-#gauge .bar{position:relative;height:1cqw;margin:.3cqw 0;border:1px solid #6fefff88;background:#02121e99}
-#gauge .bar i{display:block;height:100%;width:100%;background:#ffd25e}
-#gauge .bar u{position:absolute;top:-2px;bottom:-2px;border:2px solid #7dffb0;border-radius:2px;box-shadow:0 0 8px #3dff8a}
-#gauge.hot .bar{border-color:#ff6a4a;box-shadow:0 0 10px #ff4a2a}#gauge.hot{color:#ff9a7a}
-#gauge small{display:block;opacity:.7;font-size:.7cqw}
+#haul{right:5%;top:34%;width:13cqw;font:bold .85cqw monospace;letter-spacing:.1em;text-align:right;line-height:1.55}
+#haul b{font-size:1.5cqw;color:#eaffff}#haul .gem{color:#eaffff}#haul .lost{color:#ff8a6a}#haul .junk{color:#a39a8e;text-shadow:none}
+#haul i{display:inline-block;width:.7cqw;height:.7cqw;border-radius:2px;margin-left:.25cqw;vertical-align:middle;box-shadow:0 0 5px currentColor}
 #end{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:30cqw;padding:1.6cqw 2.4cqw;text-align:center;background:#021422ee;border:1px solid #6fefffaa;border-radius:8px;box-shadow:0 0 2cqw #29cff455;font:bold 1.1cqw monospace;color:#eaffff;cursor:default}
 #end h2{margin:0 0 .6cqw;font-size:2.4cqw;letter-spacing:.15em}
 #end p{margin:.4cqw 0;opacity:.85}
@@ -42,471 +37,372 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 </style>
 <main><canvas id="cv" width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
 <div class="hud" id="title"><span id="name">SIGNAL</span> · <span id="time">60</span>s<div class="bar"><i id="timeBar"></i></div></div>
-<div class="hud" id="help">CLICK: shoot (◇ = big break · GAS = boom) · HOLD on crystal: weaken · RIGHT: claw</div>
+<div class="hud" id="help">RIGHT HOLD: laser · LEFT HOLD: arm · grab GLOWING ore, skip gray junk · ore off screen = lost</div>
 <div class="hud" id="sub"><i></i><span><b>REINA:</b> <span id="line"></span></span></div>
-<div class="hud" id="shots">SHOTS<b id="shotDots"></b></div>
 <div class="hud" id="energy">⚡ ENERGY<div class="bar"><i id="eBar"></i></div><b id="eNum">0</b></div>
-<div class="hud" id="gauge"><span id="gName">CRYSTAL</span><div class="bar"><u id="zone"></u><i id="cBar"></i></div><small>GREEN = CATCH</small></div>
+<div class="hud" id="haul">HAUL<br><b id="hOre">0</b> ORE<i style="color:#7ff6ff;background:#7ff6ff"></i><i style="color:#7dffb0;background:#7dffb0"></i><i style="color:#c493ff;background:#c493ff"></i><i style="color:#ffd25e;background:#ffd25e"></i><br><span class="gem">◆ <span id="hGem">0</span> GEM</span><br><span class="lost">LOST <span id="hLost">0</span></span><br><span class="junk">JUNK <span id="hJunk">0</span></span></div>
 <div id="end" hidden><h2 id="endTitle"></h2><p id="endText"></p><p id="endReward"></p><button id="back">BACK TO BRIDGE ›</button></div>
 </main>
 <script>
 const $=id=>document.getElementById(id)
 const cv=$('cv'),ctx=cv.getContext('2d'),W=1600,H=739
 const rnd=(a,b)=>a+Math.random()*(b-a)
-// ── 신호 종류: 이름 · 결정 금속(정제실 금속 번호) · 색 · 결정 체력 · 값 ──
+// ── 신호 종류: 이름 · 보석 금속(정제실 금속 번호) · 색 · 보석 하나 값 · 가스 주머니 수 ──
 const KINDS={
- shard:{name:'PLANET SHARD',k:4,glow:'#6ff6ff',core:'#d9ffff',hp:100,value:160000,rule:{chunks:10,gas:2,alloy:0}},
- isle:{name:'SPACE ISLE',k:3,glow:'#ffcf6a',core:'#fff3c8',hp:120,value:120000,rule:{chunks:7,gas:8,alloy:0}},
- wreck:{name:'OLD WRECK',k:5,glow:'#c493ff',core:'#f1e4ff',hp:90,value:220000,rule:{chunks:7,gas:3,alloy:3}},
+ shard:{name:'PLANET SHARD',k:4,glow:'#6ff6ff',core:'#d9ffff',gem:32000,gas:2},
+ isle:{name:'SPACE ISLE',k:3,glow:'#ffcf6a',core:'#fff3c8',gem:26000,gas:6},
+ wreck:{name:'OLD WRECK',k:5,glow:'#c493ff',core:'#f1e4ff',gem:42000,gas:3},
 }
 const kindKey=new URLSearchParams(location.search).get('k'),K=KINDS[kindKey]||KINDS.shard
-// ── 단계: 잡기 성공 횟수로 정함. 처음 두 번은 연습(쉬움) ──
+// ── 단계: 잡기 성공 횟수. 처음 두 번은 연습(파편이 느리고, 흡수 범위가 넓고, 시간 넉넉, 잡돌 적음) ──
 const LV=Math.min(2,+localStorage.captureLevel||0)
 const EASY=[
- {rule:{chunks:5,gas:0,alloy:0},heatK:.3,zone:[10,48],time:90,regen:.012,tag:'TRAINING 1/2'},
- {rule:{chunks:7,gas:2,alloy:0},heatK:.6,zone:[11,40],time:75,regen:.022,tag:'TRAINING 2/2'},
- {rule:null,heatK:1,zone:[12,34],time:60,regen:.035,tag:''},
+ {time:75,suck:125,fly:.55,arm:1500,gas:0,junk:.5,tag:'TRAINING 1/2'},
+ {time:65,suck:100,fly:.78,arm:1300,gas:1,junk:.8,tag:'TRAINING 2/2'},
+ {time:55,suck:82,fly:1,arm:1150,gas:1,junk:1,tag:''},
 ][LV]
 $('name').textContent=K.name+(EASY.tag?' · '+EASY.tag:'')
 // ── 함선 에너지: 정제실 ⚡ ENERGY(저장의 power)에서 아직 반영 안 된 사용량을 뺀 값. 너무 적으면 비상 예비 300 ──
 const save=JSON.parse(localStorage.voyage1||'{}'),pending=JSON.parse(localStorage.capturePending||'{"energy":0,"metals":[]}')
 const shipPower=Math.max(0,(save.power??0)-pending.energy)
 let energy=Math.max(shipPower,300),used=0
-const COST={laser:14,claw:40,miss:70}   // 레이저 초당 · 집게 한 번 · 캐치 실패 추가
-// ── 물체: 둥근 덩어리를 칸으로 나누고, 칸마다 3겹(겉껍질 · 중간층 · 속층) ──
-const OX=800,OY=330,R=215,CELL=24
-const LAYER=[{hp:5,col:[92,96,104]},{hp:9,col:[64,58,62]},{hp:14,col:[34,44,58]}]
+const COST={laser:5,arm:1.5,junk:8}   // 레이저·팔은 초당, 잡돌은 하나 빨아들일 때마다
+function spend(n){const v=Math.min(energy,n);energy-=v;used+=v}
+// ── 돈 되는 광물: 정제실 금속 번호 · 이름 · 밝은 색(종류마다 다름) · 하나 값 ──
+const ORE=[{k:0,name:'Iron',col:'#7ff6ff',v:1500},{k:1,name:'Rhenium',col:'#7dffb0',v:3000},{k:2,name:'Osmium',col:'#c493ff',v:5000},{k:3,name:'Iridium',col:'#ffd25e',v:8000}]
+const JUNK_COL=['#6e655c','#5f5953','#77695a']   // 돈 안 되는 돌: 칙칙한 회갈색, 빛 없음
+// ── 바위: 둥근 덩어리를 칸으로 나누고 칸마다 겹(겉껍질 · 중간층 · 속층) ──
+const OX=800,OY=320,R=205,CELL=24
+const LAYER=[{hp:4,col:[92,96,104]},{hp:7,col:[64,58,62]},{hp:10,col:[34,44,58]}]
 const cells=[]
 const wob=Array.from({length:7},()=>[rnd(0,7),rnd(.02,.07)])
 const edge=a=>R*(1+wob.reduce((s,[p,m],i)=>s+Math.sin(a*(i+2)+p)*m,0))
 for(let y=OY-R*1.3;y<OY+R*1.3;y+=CELL)for(let x=OX-R*1.3;x<OX+R*1.3;x+=CELL){
  const cx=x+CELL/2,cy=y+CELL/2,d=Math.hypot(cx-OX,cy-OY),a=Math.atan2(cy-OY,cx-OX)
  if(d>edge(a))continue
- const depth=d/edge(a)   // 0 가운데 ~ 1 가장자리
- // 가장자리는 겉껍질만 얇게, 가운데로 갈수록 세 겹 모두
- const layers=LV===0?(depth>.72?[0]:[0,1]):depth>.86?[0]:depth>.62?[0,1]:[0,1,2]   // 연습 1은 2겹까지만
- // 빛: 왼쪽 위에서 비춤 + 가장자리는 어둡게(둥근 덩어리처럼)
- const light=1+.38*(-(cx-OX)-(cy-OY))/(R*1.5)-.35*depth*depth
- cells.push({gi:Math.round((x-OX)/CELL),gj:Math.round((y-OY)/CELL),x:cx+rnd(-4,4),y:cy+rnd(-4,4),stack:layers.map(l=>({l,hp:LAYER[l].hp*rnd(.8,1.25)})).reverse(),shade:rnd(-10,10),light,crack:0,flash:0,seed:Math.random()})
+ const depth=d/edge(a)
+ const layers=LV===0?(depth>.72?[0]:[0,1]):depth>.86?[0]:depth>.6?[0,1]:[0,1,2]
+ const light=1+.38*(-(cx-OX)-(cy-OY))/(R*1.5)-.35*depth*depth   // 왼쪽 위에서 빛
+ cells.push({x:cx+rnd(-4,4),y:cy+rnd(-4,4),stack:layers.map(l=>({l,hp:LAYER[l].hp*rnd(.8,1.25)})).reverse(),shade:rnd(-10,10),light,flash:0,seed:Math.random()})
 }
-// 결정: 가운데 쪽 어딘가에 숨어 있음
-const ca=rnd(0,7),cd=rnd(0,R*.35)
-const crystal={x:OX+Math.cos(ca)*cd,y:OY+Math.sin(ca)*cd,r:30,hp:K.hp,max:K.hp,hitAt:-9,state:'hidden',jitter:0,rot:rnd(0,7)}
+const topOf=c=>c.stack[c.stack.length-1]
+// 결정: 가운데 근처에 숨어 있음
+const ca=rnd(0,7),cd=rnd(0,R*.25)
+const crystal={x:OX+Math.cos(ca)*cd,y:OY+Math.sin(ca)*cd,r:30,hp:100,state:'hidden',jitter:0,rot:rnd(0,7)}
 const covering=cells.filter(c=>Math.hypot(c.x-crystal.x,c.y-crystal.y)<crystal.r+CELL*.45)
-const exposed=()=>covering.every(c=>!c.stack.length)
-// ── 퍼즐 구조 ──
-const RULE=EASY.rule||K.rule,topOf=c=>c.stack[c.stack.length-1]
-const gkey=(i,j)=>i+','+j,grid=new Map(cells.map(c=>[gkey(c.gi,c.gj),c]))
-for(const c of cells){c.nb=[];for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){if(!di&&!dj)continue;const n=grid.get(gkey(c.gi+di,c.gj+dj));if(n)c.nb.push(n)}}
-const dC=c=>Math.hypot(c.x-crystal.x,c.y-crystal.y)
-// 합금 판: 몇 군데 뭉쳐서 겉껍질을 금속으로 덮음 (레이저가 튕김, 둘레 바위를 깎으면 통째로 떨어짐)
-const alloyGroups=[]
-for(let n=0;n<RULE.alloy;n++){
- const pool=cells.filter(c=>c.stack.length>=2&&!c.alloyGroup&&Math.hypot(c.x-OX,c.y-OY)<R*.8)
- const ctr=pool[Math.floor(Math.random()*pool.length)];if(!ctr)break
- const g={cells:cells.filter(c=>!c.alloyGroup&&Math.hypot(c.x-ctr.x,c.y-ctr.y)<40),dropped:false}
- for(const c of g.cells){c.alloyGroup=g;c.stack[c.stack.length-1]={l:0,hp:1e9,alloy:true}}
- g.border=[...new Set(g.cells.flatMap(c=>c.nb))].filter(c=>!g.cells.includes(c))
- alloyGroups.push(g)
-}
-// 가스 주머니: 중간층 속에 숨어 있음. 터지면 주변 칸이 날아가고, 결정이 가까우면 크게 다침
+// 가스 주머니: 중간층에 숨어 있다가 드러나면 주황빛. 레이저로 터지면 주변 바위와 파편이 세게 날아감
 const gasCells=[]
-for(const c of cells.filter(c=>c.stack.length>=3&&!c.alloyGroup&&dC(c)>crystal.r+(LV===1?150:45)).sort(()=>Math.random()-.5)){
- if(gasCells.length>=RULE.gas)break
- if(gasCells.some(o=>Math.hypot(o.x-c.x,o.y-c.y)<75))continue
- c.stack[1]={l:1,hp:5,gas:true};gasCells.push(c)
+for(const c of cells.filter(c=>c.stack.length>=2&&Math.hypot(c.x-crystal.x,c.y-crystal.y)>crystal.r+40).sort(()=>Math.random()-.5)){
+ if(gasCells.length>=K.gas*EASY.gas)break
+ if(gasCells.some(o=>Math.hypot(o.x-c.x,o.y-c.y)<80))continue
+ c.stack[c.stack.length-2]={l:1,hp:3,gas:true};gasCells.push(c)
 }
-// 균열선: 바위를 덩어리 몇 개로 나눔. 덩어리마다 빛나는 약점 ◇ — 쏘면 덩어리 겉 한 겹이 통째로 떨어짐
-const chunks=Array.from({length:RULE.chunks},(_,i)=>{const a=i/RULE.chunks*Math.PI*2+rnd(-.25,.25),d=i%3===0?rnd(0,R*.3):rnd(R*.35,R*.85);return{sx:OX+Math.cos(a)*d,sy:OY+Math.sin(a)*d,cells:[],charge:0,hot:-9,node:null}})
-for(const c of cells){let b=chunks[0],bd=1e9;for(const ch of chunks){const d=Math.hypot(c.x-ch.sx,c.y-ch.sy);if(d<bd){bd=d;b=ch}}c.chunk=b;b.cells.push(c)}
-for(const ch of chunks){ch.cx=ch.cells.reduce((s,c)=>s+c.x,0)/(ch.cells.length||1);ch.cy=ch.cells.reduce((s,c)=>s+c.y,0)/(ch.cells.length||1)}
-function pickNode(ch){let best=null,bs=-1e9;for(const c of ch.cells){if(!c.stack.length||topOf(c).alloy)continue;const sc=c.stack.length*30-Math.hypot(c.x-ch.cx,c.y-ch.cy);if(sc>bs){bs=sc;best=c}}ch.node=best}
-chunks.forEach(pickNode)
-// 균열선 선분(서로 다른 덩어리 사이 경계)
-const faults=[]
-for(const c of cells)for(const [di,dj] of [[1,0],[0,1]]){const n=grid.get(gkey(c.gi+di,c.gj+dj));if(n&&n.chunk!==c.chunk){const mx=(c.x+n.x)/2,my=(c.y+n.y)/2,a=Math.atan2(n.y-c.y,n.x-c.x)+Math.PI/2;faults.push({a:c,b:n,x1:mx+Math.cos(a)*CELL*.62,y1:my+Math.sin(a)*CELL*.62,x2:mx-Math.cos(a)*CELL*.62,y2:my-Math.sin(a)*CELL*.62})}}
-// 열 전도: 결정 가까이를 깎을수록 결정도 다침 (결정 테두리에서 120 안쪽)
-const heatAt=(x,y)=>EASY.heatK*Math.max(0,1-(Math.hypot(x-crystal.x,y-crystal.y)-crystal.r)/120)
-let heatWarned=false,alloyWarned=false,chunkSaid=false,gasSaid=false,shake=0
-const slabs=[],rings=[]
-function heat(n){
- if(n<=0||!(crystal.state==='hidden'||crystal.state==='free'))return
- crystal.hp-=n;crystal.hitAt=performance.now()/1000;crystal.heat=.5
- if(!heatWarned&&crystal.state==='hidden'&&n>.08){heatWarned=true;say('Careful! The heat is reaching the crystal!',3)}
- if(crystal.hp<=0)shatter()
+// ── 입력: 오른쪽 = 레이저, 왼쪽 = 로봇 팔 ──
+const aim={x:OX,y:OY+160}
+let lasering=false,grabbing=false
+const toCanvas=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+addEventListener('mousemove',e=>Object.assign(aim,toCanvas(e)))
+addEventListener('mousedown',e=>{if(over)return;Object.assign(aim,toCanvas(e));if(e.button===2)lasering=true;if(e.button===0)grabbing=true})
+addEventListener('mouseup',e=>{if(e.button===2)lasering=false;if(e.button===0)grabbing=false})
+addEventListener('contextmenu',e=>e.preventDefault())
+addEventListener('blur',()=>{lasering=grabbing=false})
+// 터치: 한 손가락 = 팔, 두 손가락 = 레이저
+addEventListener('touchstart',e=>{if(over)return;Object.assign(aim,toCanvas(e.touches[0]));if(e.touches.length>1){lasering=true;grabbing=false}else grabbing=true;e.preventDefault()},{passive:false})
+addEventListener('touchmove',e=>{Object.assign(aim,toCanvas(e.touches[0]));e.preventDefault()},{passive:false})
+addEventListener('touchend',e=>{if(!e.touches.length){lasering=grabbing=false}else if(e.touches.length<2)lasering=false})
+// ── 레이나 한마디 ──
+let subTimer
+function say(text,sec=3){$('line').textContent=text;$('sub').classList.add('on');clearTimeout(subTimer);subTimer=setTimeout(()=>$('sub').classList.remove('on'),sec*1000)}
+setTimeout(()=>say('RIGHT CLICK: laser the rock. LEFT CLICK: grab the GLOWING ore with the arm!',4.5),400)
+setTimeout(()=>say('Gray pieces are junk. They clog the arm. Skip them!',4),5200)
+const said={}
+const sayOnce=(key,text,sec)=>{if(!said[key]){said[key]=1;say(text,sec)}}
+// ── 효과 ──
+const sparks=[],chips=[],pops=[],rings=[]
+function burst(x,y,col,n=8,v=180){for(let i=0;i<n;i++){const a=rnd(0,7),s=rnd(30,v);sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rnd(.2,.5),max:.5,c:col,s:rnd(1.5,3.5)})}}
+function chip(c,l){const [r,g,b]=LAYER[l].col;for(let i=0;i<3;i++){const a=rnd(0,7),s=rnd(60,200);chips.push({x:c.x+rnd(-6,6),y:c.y+rnd(-6,6),vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,rot:rnd(0,7),vr:rnd(-8,8),sz:rnd(3,6),life:rnd(.3,.6),col:`rgb(${r+30},${g+30},${b+30})`})}}
+function pop(x,y,text,col){pops.push({x,y,text,col,life:.9})}
+let shake=0
+// ── 파편 ──
+// 바위가 깨질 때 튀어나와 날아감. k = 광물 번호(0~3), -1 = 잡돌, gem = 보석
+// 팔의 흡수 범위에 들면 끌려와 잡힘. 광물이 화면 밖으로 나가면 잃음(잡돌은 상관없음)
+const minerals=[],haul=[0,0,0,0],gems={n:0},lost={n:0},junk={n:0}
+function spawnOre(x,y,k,gem,mul=1){
+ const a=Math.atan2(y-OY,x-OX)+rnd(-.9,.9),s=rnd(90,230)*EASY.fly*mul*(gem?1.5:1)
+ minerals.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,k,gem,rot:rnd(0,7),vr:rnd(-4,4),sz:gem?13:k<0?rnd(6,9):rnd(8,11),jc:JUNK_COL[Math.floor(Math.random()*3)],seed:Math.random()})
 }
-function shatter(){
- if(crystal.state==='broken'||over)return
- crystal.hp=0;crystal.state='broken';burst(crystal.x,crystal.y,K.glow,60,420);burst(crystal.x,crystal.y,'#ffffff',20,300);shake=.5
- say('Oh no! Too much heat. It shattered!',3);setTimeout(()=>finish(false,'SHATTERED','Too much laser heat broke the crystal.'),1400)
-}
-// 한 겹 떼어내기. v가 있으면 덩어리째 날아가는 판, 없으면 부스러기
-let chain=0,combo=0,shots=0,shotFx=0,shotAt={x:0,y:0},outSaid=false
-function popLayer(c,hk,v){
+function popLayer(c,mul=1){
  const it=c.stack.pop();if(!it)return
- if(v)slabs.push({x:c.x,y:c.y,vx:v.x+rnd(-18,18),vy:v.y+rnd(-18,18),rot:0,vr:v.r+rnd(-.3,.3),life:1.4,it,c})
- else chip(c,it.l)
- heat(hk*heatAt(c.x,c.y))
- if(it.gas){chain++;setTimeout(()=>{chain--;explode(c)},90)}
-}
-function breakChunk(ch){
- const a=Math.atan2(ch.cy-OY,ch.cx-OX),v={x:Math.cos(a)*150,y:Math.sin(a)*150,r:rnd(-.8,.8)}
- const nx=ch.node.x,ny=ch.node.y
- for(const c of ch.cells)while(c.stack.length&&!topOf(c).alloy)popLayer(c,.55,v)   // 한 발에 덩어리 전체가 떨어짐
- shake=Math.max(shake,.3);burst(nx,ny,'#bff4ff',30,320)
- if(!chunkSaid){chunkSaid=true;say(LV===0?'Nice! Step 2: Break the ◇ chunks over the crystal. Shots are limited!':'Nice! The crack split a whole chunk!',3.5)}
- pickNode(ch)
+ chip(c,it.l)
+ // 겹이 깊을수록 광물이 더 자주, 더 비싼 것이 나옴. 바깥 겹일수록 잡돌이 많음
+ if(Math.random()<[.45,.65,.85][it.l]){const k=it.l===0?(Math.random()<.75?0:1):it.l===1?(Math.random()<.55?1:2):(Math.random()<.55?2:3);spawnOre(c.x,c.y,k,false,mul)}
+ if(Math.random()<[.38,.28,.2][it.l]*EASY.junk)spawnOre(c.x,c.y,-1,false,mul)
+ if(it.gas)setTimeout(()=>explode(c),90)
 }
 function explode(c){
  if(over)return
  burst(c.x,c.y,'#ff9a3d',40,420);burst(c.x,c.y,'#fff1c0',14,260);rings.push({x:c.x,y:c.y,r:10,life:.5});shake=Math.max(shake,.6)
- for(const n of cells){if(n===c||!n.stack.length)continue;const d=Math.hypot(n.x-c.x,n.y-c.y);if(d>68)continue
-  if(topOf(n).alloy){n.alloyGroup&&dropAlloy(n.alloyGroup);continue}
-  if(n.chunk.node===n){chain++;setTimeout(()=>{chain--;if(n.chunk.node===n&&!over){combo++;breakChunk(n.chunk)}},160);continue}   // 약점에 닿음 → 덩어리 연쇄
-  const gi=n.stack.findIndex(i=>i.gas)
-  if(gi>=0){n.stack.splice(gi,1);chain++;setTimeout(()=>{chain--;combo++;explode(n)},160);continue}   // 옆 가스 → 연쇄 폭발
-  const a=Math.atan2(n.y-c.y,n.x-c.x),v={x:Math.cos(a)*260,y:Math.sin(a)*260,r:rnd(-3,3)}
-  for(let k=d<42?2:1;k>0&&n.stack.length&&!topOf(n).alloy;k--)popLayer(n,1.5,v)}
- heat(50*Math.max(0,1-Math.hypot(c.x-crystal.x,c.y-crystal.y)/170))
- if(!gasSaid&&!over){gasSaid=true;say(Math.hypot(c.x-crystal.x,c.y-crystal.y)<170?'BOOM! Gas pocket! That hurt the crystal!':'BOOM! Gas pocket blew the rock away!',2.8)}
- chunks.forEach(pickNode)
+ for(const n of cells){if(n===c||!n.stack.length)continue;const d=Math.hypot(n.x-c.x,n.y-c.y);if(d>70)continue
+  for(let k=d<42?2:1;k>0&&n.stack.length;k--)popLayer(n,1.8)}   // 폭발로 나온 파편은 더 세게 날아감
+ for(const m of minerals){const d=Math.hypot(m.x-c.x,m.y-c.y);if(d<160){const a=Math.atan2(m.y-c.y,m.x-c.x),f=(1-d/160)*380;m.vx+=Math.cos(a)*f;m.vy+=Math.sin(a)*f}}
+ sayOnce('gas','BOOM! Gas pocket! Catch the flying ore!',2.8)
 }
-function dropAlloy(g){
- if(g.dropped)return;g.dropped=true
- for(const c of g.cells)if(c.stack.length&&topOf(c).alloy){const a=Math.atan2(c.y-OY,c.x-OX);popLayer(c,0,{x:Math.cos(a)*120,y:Math.sin(a)*120+40,r:.4})}
- say('The alloy plate came loose!',2.2);chunks.forEach(pickNode)
-}
-shots=new Set(covering.map(c=>c.chunk)).size+[4,3,2][LV]+(alloyGroups.length?1:0)
-// 시작 스캔 3초: 가스·결정 위치를 잠깐 보여 줌
-const SCAN=3;let scanT=0
-// 잡기 좋은 체력 구간(%)
-const ZONE=EASY.zone
-const zoneOf=p=>p<=0?'broken':p<ZONE[0]?'weak':p<=ZONE[1]?'good':p<=55?'fair':'strong'
-const CHANCE=LV===0?{weak:1,good:1,fair:.7,strong:.15}:{weak:1,good:.95,fair:.5,strong:.08}
-$('zone').style.left=ZONE[0]+'%';$('zone').style.width=(ZONE[1]-ZONE[0])+'%'
-// ── 입력 ──
-const aim={x:OX,y:OY+120}
-let firing=false
-const toCanvas=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
-addEventListener('mousemove',e=>Object.assign(aim,toCanvas(e)))
-addEventListener('mousedown',e=>{if(over)return;Object.assign(aim,toCanvas(e));if(e.button===0)pressLeft();if(e.button===2)launch()})
-addEventListener('mouseup',e=>{if(e.button===0)firing=false})
-addEventListener('contextmenu',e=>e.preventDefault())
-addEventListener('blur',()=>firing=false)
-// 터치: 한 손가락 = 레이저, 두 손가락 탭 = 집게
-addEventListener('touchstart',e=>{if(over)return;const t=e.touches[0];Object.assign(aim,toCanvas(t));if(e.touches.length>1){firing=false;launch()}else pressLeft();e.preventDefault()},{passive:false})
-addEventListener('touchmove',e=>{Object.assign(aim,toCanvas(e.touches[0]));e.preventDefault()},{passive:false})
-addEventListener('touchend',()=>firing=false)
-const cellAt=p=>cells.filter(c=>c.stack.length&&Math.hypot(c.x-p.x,c.y-p.y)<CELL*.75).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0]
-const onCrystalOpen=()=>crystal.state==='free'&&Math.hypot(aim.x-crystal.x,aim.y-crystal.y)<crystal.r&&!cellAt(aim)
-function pressLeft(){
- if(scanT<SCAN||claw.state!=='home')return
- if(onCrystalOpen()){firing=true;return}
- shoot()
-}
-// 한 발: ◇ 약점 = 덩어리 통째로, 가스 = 폭발(연쇄), 그냥 바위 = 칸 하나, 합금 = 튕김(낭비)
-function shoot(){
- if(shots<=0){say('No shots left!',2);return}
- shots--;spend(8);shotFx=.14;shotAt={x:aim.x,y:aim.y};combo=0
- const ch=chunks.find(ch=>ch.node&&ch.node.stack.length&&Math.hypot(ch.node.x-aim.x,ch.node.y-aim.y)<22)
- if(ch){breakChunk(ch);return}
- const c=cellAt(aim)
- if(!c){burst(aim.x,aim.y,'#7ff6ff',6,120);say('Missed! That shot hit nothing.',2);return}
- if(topOf(c).alloy){burst(aim.x,aim.y,'#e8eef5',14,300);say('Alloy plate! The shot bounced. Wasted.',2.5);return}
- burst(aim.x,aim.y,'#ffd9a0',10,200)
- if(topOf(c).gas){popLayer(c,1);return}
- while(c.stack.length&&!topOf(c).alloy)popLayer(c,1)   // 그냥 바위: 칸 하나만
- if(!plainSaid){plainSaid=true;say('Only one cell… Aim for ◇ or GAS to save shots.',3)}
-}
-let plainSaid=false
-// ── 레이나 한마디 ──
-let subTimer
-function say(text,sec=3){$('line').textContent=text;$('sub').classList.add('on');clearTimeout(subTimer);subTimer=setTimeout(()=>$('sub').classList.remove('on'),sec*1000)}
-setTimeout(()=>say('Scanning… Remember the orange gas and the crystal!',3),300)
-setTimeout(()=>say(LV===0?'Training! Step 1: CLICK the big ◇ point. One click = one shot.':LV===1?'Training 2: Shoot GAS to blow up rock. Blasts can chain!':'Shots are limited! Use ◇ points and gas chains.',5),3400)
-// 연습 1: 결정 위 덩어리의 약점을 크게 표시
-const guideChunk=LV===0?chunks.slice().sort((a,b)=>covering.filter(c=>c.chunk===b).length-covering.filter(c=>c.chunk===a).length)[0]:null
-let zoneSaid=false
-// ── 효과 ──
-const sparks=[],chips=[]
-function burst(x,y,col,n=8,v=180){for(let i=0;i<n;i++){const a=rnd(0,7),s=rnd(30,v);sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rnd(.2,.5),max:.5,c:col,s:rnd(1.5,3.5)})}}
-function chip(c,l){const [r,g,b]=LAYER[l].col;for(let i=0;i<4;i++){const a=rnd(0,7),s=rnd(60,240);chips.push({x:c.x+rnd(-6,6),y:c.y+rnd(-6,6),vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,rot:rnd(0,7),vr:rnd(-8,8),sz:rnd(4,9),life:rnd(.6,1.1),col:`rgb(${r+30},${g+30},${b+30})`})}}
-// ── 집게 로봇 ──
-// 조종석 아래 가운데에서 케이블을 끌고 날아가 손가락 3개로 움켜쥠
-const BASE={x:800,y:760}
-const claw={state:'home',t:0,x:BASE.x,y:BASE.y,tx:0,ty:0,open:1,hold:false,result:null}
-function launch(){
- if(over||claw.state!=='home')return
- if(energy<COST.claw){say('Not enough energy for the claw!',2.5);return}
- spend(COST.claw)
- claw.state='out';claw.t=0;claw.tx=aim.x;claw.ty=aim.y;claw.hold=false;claw.result=null
-}
-function resolveGrab(){
- // 집게 끝이 결정에 닿았나
- const onCrystal=crystal.state!=='broken'&&Math.hypot(claw.tx-crystal.x,claw.ty-crystal.y)<crystal.r+26
- if(!onCrystal){claw.result='empty';say('Nothing there. Aim the claw at the crystal.',2.5);return}
- if(!exposed()){claw.result='blocked';burst(claw.tx,claw.ty,'#d9c9b0',10);say('Rock in the way! Clear around it first.',2.8);return}
- const p=crystal.hp/crystal.max*100,z=zoneOf(p)
- if(Math.random()<CHANCE[z]){claw.result='caught';claw.hold=true;crystal.state='held';say(z==='good'?'Perfect grip! Pulling it in!':'Got it! Pulling it in!',2.5)}
- else{
-  claw.result='slip';spend(COST.miss);crystal.jitter=.6;burst(crystal.x,crystal.y,K.glow,18,260)
-  crystal.hp=Math.min(crystal.max,crystal.hp+crystal.max*.08)   // 버둥대며 조금 회복
-  say(z==='strong'?'It is too strong! Weaken it more.':'It slipped out! Try again.',2.8)
- }
-}
-// ── 에너지 ──
-function spend(n){const v=Math.min(energy,n);energy-=v;used+=v}
+// ── 로봇 팔 ──
+// 조종석 아래 가운데에서 케이블을 끌고 나와 조준점을 따라감. 손 주위 원 안의 파편을 빨아들임
+// 잡돌을 빨아들이면 clog 동안 막혀서 흡수가 멈춤
+const BASE={x:800,y:770}
+const arm={x:BASE.x,y:BASE.y,open:0,got:0,clog:0}
 // ── 끝 ──
-let over=false,timeLeft=60,startAt=performance.now()
-function finish(win,title,text){
- if(over)return;over=true;firing=false
- const p=Math.round(crystal.hp/crystal.max*100)
- let reward=''
+let over=false,timeLeft=EASY.time,startAt=performance.now()
+function finish(why){
+ if(over)return;over=true;lasering=grabbing=false
+ const ore=haul.reduce((s,n)=>s+n,0),total=ore+gems.n
+ const rate=total/Math.max(1,total+lost.n)
+ const grade=rate>=.9?'S':rate>=.75?'A':rate>=.55?'B':'C'
+ const mul={S:1.3,A:1.1,B:1,C:.8}[grade]
  const out={energy:pending.energy+Math.round(used),metals:pending.metals}
- if(win){
-  localStorage.captureLevel=(+localStorage.captureLevel||0)+1
-  const grade=p>=18&&p<=30?'S':p>=12&&p<=34?'A':p<=45?'B':'C'
-  const mul={S:1.5,A:1.15,B:.8,C:.5}[grade]
-  const value=Math.round(K.value*mul*(1+.1*shots))   // 남은 발 하나마다 +10%
-  out.metals=[...out.metals,{k:K.k,n:1,grade,remaining:1,multiplier:1,value,capture:kindKey||'shard'}]
-  reward='Crystal grade '+grade+(shots?' · '+shots+' shots left +'+shots*10+'%':'')+' · +'+value.toLocaleString()+' CR (sell at REFINE)'
- }
+ let sum=0
+ haul.forEach((n,i)=>{if(!n)return;const value=Math.round(n*ORE[i].v*mul);sum+=value;out.metals=[...out.metals,{k:ORE[i].k,n,grade,remaining:1,multiplier:1,value,capture:kindKey||'shard'}]})
+ if(gems.n){const value=Math.round(gems.n*K.gem*mul);sum+=value;out.metals=[...out.metals,{k:K.k,n:gems.n,grade,remaining:1,multiplier:1,value,capture:kindKey||'shard'}]}
  localStorage.capturePending=JSON.stringify(out)
- $('endTitle').textContent=title;$('endTitle').style.color=win?'#7dffb0':'#ff8a6a'
- $('endText').textContent=text+' · Energy used: '+Math.round(used)
- $('endReward').textContent=reward
+ if(total>0)localStorage.captureLevel=(+localStorage.captureLevel||0)+1
+ $('endTitle').textContent=total?(gems.n?'GREAT HAUL!':'GOOD HAUL!'):'EMPTY HANDS';$('endTitle').style.color=total?'#7dffb0':'#ff8a6a'
+ $('endText').textContent=why+' · Ore '+ore+' · Gems '+gems.n+' · Lost '+lost.n+' · Junk '+junk.n+' · Energy used '+Math.round(used)
+ $('endReward').textContent=total?'Catch rate '+Math.round(rate*100)+'% · grade '+grade+' · +'+sum.toLocaleString()+' CR (sell at REFINE)':''
  $('end').hidden=false
 }
 $('back').onclick=()=>location.href='bridge.html'
 // ── 그리기 도우미 ──
 const bg=new Image();bg.src='space-bg.png'
 function rockCell(c){
- const top=c.stack[c.stack.length-1];if(!top)return
- const L=LAYER[top.l],[r,g,b]=L.col,s=c.shade,dmg=top.alloy?0:1-top.hp/(L.hp*1.25)
+ const top=topOf(c);if(!top)return
+ const L=LAYER[top.l],[r,g,b]=L.col,s=c.shade,dmg=1-top.hp/(L.hp*1.25)
  const k=c.flash>0?60:0,m=c.light*(top.l===0?1:top.l===1?.85:.75)
  const col=v=>Math.max(0,Math.min(255,Math.round(v*m+s+k)))
  ctx.fillStyle=`rgb(${col(r)},${col(g)},${col(b)})`
  const h=CELL/2*1.32
- ctx.beginPath()   // 살짝 울퉁불퉁한 칸
+ ctx.beginPath()
  for(let i=0;i<6;i++){const a=i/6*Math.PI*2+c.seed*2,rr=h*(1.05+Math.sin(c.seed*40+i*2.3)*.12);ctx.lineTo(c.x+Math.cos(a)*rr,c.y+Math.sin(a)*rr)}
- if(top.alloy){const gr=ctx.createLinearGradient(c.x-h,c.y-h,c.x+h,c.y+h);gr.addColorStop(0,'#c9d3dc');gr.addColorStop(.5,'#7d8893');gr.addColorStop(1,'#4a535c');ctx.fillStyle=gr}
  if(top.gas){const q=.5+.5*Math.sin(performance.now()/180+c.seed*9);ctx.fillStyle=`rgb(${190+q*50|0},${80+q*40|0},28)`;ctx.shadowColor='#ff8a2a';ctx.shadowBlur=14}
  ctx.fill();ctx.shadowBlur=0
- if(top.alloy){ctx.strokeStyle='#dfe7ee99';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#2a3036';ctx.beginPath();ctx.arc(c.x-4,c.y-4,1.6,0,7);ctx.arc(c.x+4,c.y+4,1.6,0,7);ctx.fill();return}
- // 층 표시: 아래에 남은 겹 수만큼 테두리가 두꺼워 보임
- if(top.l===2){ctx.strokeStyle=K.glow+'33';ctx.lineWidth=1;ctx.stroke()}
+ // 속층엔 광물 알갱이가 반짝임
+ if(top.l>=1&&!top.gas){ctx.fillStyle=top.l===2?'#ffd25e99':'#7dffb077';ctx.fillRect(c.x+Math.sin(c.seed*50)*5,c.y+Math.cos(c.seed*30)*5,2.5,2.5)}
  if(dmg>.25){ctx.strokeStyle='#0008';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(c.x-h*.6,c.y-h*.2);ctx.lineTo(c.x,c.y+h*.1);ctx.lineTo(c.x+h*.5,c.y-h*.5);if(dmg>.6){ctx.moveTo(c.x,c.y+h*.1);ctx.lineTo(c.x-h*.1,c.y+h*.7)}ctx.stroke()}
 }
-function drawCrystal(x,y,scale,t){
- const p=crystal.hp/crystal.max,z=zoneOf(p*100)
- ctx.save();ctx.translate(x,y);ctx.scale(scale,scale)
+function drawCrystal(t){
+ const p=crystal.hp/100
+ ctx.save();ctx.translate(crystal.x,crystal.y)
  if(crystal.jitter>0)ctx.translate(rnd(-4,4)*crystal.jitter*3,rnd(-4,4)*crystal.jitter*3)
- // 빛
- const pulse=.75+.25*Math.sin(t*(z==='strong'?9:4))
  let g=ctx.createRadialGradient(0,0,4,0,0,crystal.r*2.6);g.addColorStop(0,K.glow+'aa');g.addColorStop(1,K.glow+'00')
- ctx.globalAlpha=pulse;ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,crystal.r*2.6,0,7);ctx.fill();ctx.globalAlpha=1
- // 결정 기둥 5개
+ ctx.globalAlpha=.75+.25*Math.sin(t*4);ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,crystal.r*2.6,0,7);ctx.fill();ctx.globalAlpha=1
  ctx.rotate(crystal.rot)
  for(let i=0;i<5;i++){
   ctx.save();ctx.rotate(i/5*Math.PI*2+Math.sin(i*3)*.3)
   const len=crystal.r*(.9+((i*7)%5)*.12),w=crystal.r*.34
   g=ctx.createLinearGradient(0,0,len,0);g.addColorStop(0,K.core);g.addColorStop(1,K.glow)
   ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,-w);ctx.lineTo(len*.8,-w*.7);ctx.lineTo(len,0);ctx.lineTo(len*.8,w*.7);ctx.lineTo(0,w);ctx.closePath();ctx.fill()
-  ctx.strokeStyle='#ffffff88';ctx.lineWidth=1;ctx.stroke()
-  ctx.restore()
+  ctx.strokeStyle='#ffffff88';ctx.lineWidth=1;ctx.stroke();ctx.restore()
  }
- // 금 간 정도: 체력이 낮을수록 금이 많음
- const cracks=Math.floor((1-p)*7)
+ const cracks=Math.floor((1-p)*7)   // 레이저를 맞을수록 금이 감
  ctx.strokeStyle='#1a0d0dcc';ctx.lineWidth=1.6
  for(let i=0;i<cracks;i++){const a=i*2.1;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*crystal.r*.5,Math.sin(a)*crystal.r*.5);ctx.lineTo(Math.cos(a+.4)*crystal.r*.9,Math.sin(a+.4)*crystal.r*.9);ctx.stroke()}
  ctx.restore()
 }
-function drawClaw(t){
- if(claw.state==='home')return
- const hx=claw.x,hy=claw.y,ang=Math.atan2(hy-BASE.y,hx-BASE.x)
- // 케이블: 마디가 있는 금속 줄 (살짝 휘어짐)
+function drawMineral(m,t){
+ ctx.save();ctx.translate(m.x,m.y);ctx.rotate(m.rot)
+ if(m.k<0&&!m.gem){   // 잡돌: 칙칙한 회갈색, 들쭉날쭉, 빛 없음
+  ctx.fillStyle=m.jc;ctx.strokeStyle='#2a2622';ctx.lineWidth=1.2
+  ctx.beginPath();for(let i=0;i<6;i++){const a=i/6*Math.PI*2,rr=m.sz*(.6+((i*53+m.seed*10|0)%5)*.12);ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}
+  ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();return
+ }
+ const col=m.gem?K.glow:ORE[m.k].col
+ // 광물: 밝은 색 + 빛번짐 + 깜빡이는 반짝임 → 돈 되는 것
+ const tw=.75+.25*Math.sin(t*9+m.seed*20)
+ ctx.shadowColor=col;ctx.shadowBlur=(m.gem?22:14)*tw
+ ctx.fillStyle=col
+ ctx.beginPath()
+ if(m.gem){for(let i=0;i<4;i++){const a=i/4*Math.PI*2;ctx.lineTo(Math.cos(a)*m.sz*(i%2?.6:1.3),Math.sin(a)*m.sz*(i%2?.6:1.3))}}   // 보석: 길쭉한 마름모
+ else{for(let i=0;i<5;i++){const a=i/5*Math.PI*2,rr=m.sz*(.8+((i*37)%5)*.08);ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}}
+ ctx.closePath();ctx.fill()
+ ctx.shadowBlur=0;ctx.strokeStyle='#ffffffcc';ctx.lineWidth=1;ctx.stroke()
+ ctx.fillStyle='#ffffff';ctx.globalAlpha=tw;ctx.beginPath();ctx.arc(-m.sz*.25,-m.sz*.25,m.sz*.24,0,7);ctx.fill()   // 반짝
+ ctx.restore()
+}
+function drawArm(t){
+ const hx=arm.x,hy=arm.y
+ if(Math.hypot(hx-BASE.x,hy-BASE.y)<8)return
+ const ang=Math.atan2(hy-BASE.y,hx-BASE.x)
+ // 케이블: 마디 있는 금속 줄, 살짝 휨
  const sag=Math.min(60,Math.hypot(hx-BASE.x,hy-BASE.y)*.12)
  const mx=(hx+BASE.x)/2+Math.cos(ang+Math.PI/2)*sag,my=(hy+BASE.y)/2+Math.sin(ang+Math.PI/2)*sag
- ctx.save()
- ctx.lineCap='round'
+ ctx.save();ctx.lineCap='round'
  ctx.strokeStyle='#1b232b';ctx.lineWidth=12;ctx.beginPath();ctx.moveTo(BASE.x,BASE.y);ctx.quadraticCurveTo(mx,my,hx,hy);ctx.stroke()
  ctx.strokeStyle='#56636e';ctx.lineWidth=7;ctx.setLineDash([9,5]);ctx.lineDashOffset=-t*60;ctx.stroke();ctx.setLineDash([])
  ctx.strokeStyle='#6ff6ff';ctx.globalAlpha=.55;ctx.lineWidth=1.5;ctx.stroke();ctx.globalAlpha=1
- // 손: 육각 몸통 + 손가락 3개(마디 2개씩). open 1 = 활짝, 0 = 꽉 쥠
- ctx.translate(hx,hy);ctx.rotate(ang+Math.PI/2);ctx.scale(1.8,1.8)
- const o=claw.open
+ // 흡수 범위: 빙글 도는 점선 원 + 안쪽 빛 (막히면 빨갛게)
+ if(grabbing){
+  const sc=arm.clog>0?'#ff6a4a':'#7ff6ff'
+  const g=ctx.createRadialGradient(hx,hy,0,hx,hy,EASY.suck);g.addColorStop(0,sc+'33');g.addColorStop(1,sc+'00')
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(hx,hy,EASY.suck,0,7);ctx.fill()
+  ctx.strokeStyle=sc;ctx.globalAlpha=.6;ctx.lineWidth=1.5;ctx.setLineDash([6,8]);ctx.lineDashOffset=t*40
+  ctx.beginPath();ctx.arc(hx,hy,EASY.suck,0,7);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1
+  if(arm.clog>0){ctx.fillStyle='#ff8a6a';ctx.font='bold 14px monospace';ctx.textAlign='center';ctx.fillText('CLOGGED',hx,hy-EASY.suck-8)}
+ }
+ // 손: 육각 몸통 + 손가락 3개. open 1 = 활짝(흡수 중), 0 = 오므림
+ ctx.translate(hx,hy);ctx.rotate(ang+Math.PI/2);ctx.scale(1.6,1.6)
+ if(arm.clog>0)ctx.rotate(Math.sin(t*60)*.08)   // 막히면 덜덜 떨림
+ const o=arm.clog>0?.15:arm.open
  for(const side of [-1,0,1]){
-  ctx.save();ctx.rotate(side*.42+Math.PI)   // 손가락은 앞(목표 쪽)을 향함
-  const spread=(side?side*.5:0)*o-(side?side*.25:0)*(1-o)
-  ctx.rotate(spread)
-  // 첫 마디
+  ctx.save();ctx.rotate(side*.42+Math.PI);ctx.rotate((side?side*.5:0)*o-(side?side*.25:0)*(1-o))
   ctx.fillStyle='#3a454f';ctx.strokeStyle='#8fa3b1';ctx.lineWidth=1.2
-  ctx.beginPath();ctx.roundRect(-5,8,10,30,3);ctx.fill();ctx.stroke()
-  ctx.translate(0,38);ctx.rotate(-(side?side*.9:0)*(1-o)*.9-(side?0:0))
-  // 둘째 마디(끝이 안으로 굽음)
-  ctx.rotate((side?-side:0)*(.5-o*.4))
-  ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(5,0);ctx.lineTo(3,24);ctx.lineTo(-2,30);ctx.closePath();ctx.fill();ctx.stroke()
+  ctx.beginPath();ctx.roundRect(-5,8,10,26,3);ctx.fill();ctx.stroke()
+  ctx.translate(0,34);ctx.rotate((side?-side:0)*(.5-o*.4))
+  ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(5,0);ctx.lineTo(3,20);ctx.lineTo(-2,25);ctx.closePath();ctx.fill();ctx.stroke()
   ctx.fillStyle='#ffb057';ctx.beginPath();ctx.arc(0,2,2.2,0,7);ctx.fill()
   ctx.restore()
  }
  ctx.fillStyle='#2b343c';ctx.strokeStyle='#9fb3c1';ctx.lineWidth=2
- ctx.beginPath();for(let i=0;i<6;i++){const a=i/6*Math.PI*2;ctx.lineTo(Math.cos(a)*17,Math.sin(a)*17)}ctx.closePath();ctx.fill();ctx.stroke()
- ctx.fillStyle=claw.result==='caught'?'#7dffb0':claw.result&&claw.result!=='caught'?'#ff6a4a':'#6ff6ff'
- ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(0,0,6,0,7);ctx.fill()
+ ctx.beginPath();for(let i=0;i<6;i++){const a=i/6*Math.PI*2;ctx.lineTo(Math.cos(a)*15,Math.sin(a)*15)}ctx.closePath();ctx.fill();ctx.stroke()
+ ctx.fillStyle=arm.clog>0?'#ff6a4a':arm.got>0?'#7dffb0':'#6ff6ff';ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(0,0,5+arm.got*6,0,7);ctx.fill()
  ctx.restore()
 }
 // ── 진행 ──
-let last=performance.now(),idleHit=0
+let last=performance.now()
 function frame(now){
  requestAnimationFrame(frame)
  const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000
  if(!over){
-  timeLeft=Math.max(0,EASY.time-Math.max(0,(now-startAt)/1000-SCAN))
-  if(timeLeft<=0)finish(false,'DRIFTED AWAY','It floated out of reach.')
+  timeLeft=Math.max(0,EASY.time-(now-startAt)/1000)
+  if(timeLeft<=0)finish('Time up')
+  // 바위가 다 깨지고 결정도 깨졌고 날아다니는 광물이 없으면 일찍 끝
+  if(crystal.state==='broken'&&!cells.some(c=>c.stack.length)&&!minerals.some(m=>m.k>=0||m.gem))finish('All cleared')
  }
- // 레이저
+ // ── 레이저(오른쪽): 조준한 칸을 부숨, 드러난 결정을 맞히면 결정이 깨지며 보석이 튐 ──
  let beam=null
- if(!over)scanT+=dt
- if(firing&&!over&&claw.state==='home'){
-  if(energy<=0)finish(false,'OUT OF ENERGY','No power left for the laser.')
-  else if(onCrystalOpen()){
+ if(lasering&&!over){
+  if(energy<=0)sayOnce('noE','No energy for the laser!',2.5)
+  else{
    spend(COST.laser*dt);beam={x:aim.x,y:aim.y}
-   crystal.hp-=26*dt;crystal.hitAt=t;crystal.jitter=Math.max(crystal.jitter,.15)
-   if(Math.random()<.6)burst(aim.x,aim.y,K.glow,2,160)
-   if(crystal.hp<=0)shatter()
+   const dmg=40*dt
+   const target=cells.filter(c=>c.stack.length&&Math.hypot(c.x-aim.x,c.y-aim.y)<CELL*.8).sort((a,b)=>Math.hypot(a.x-aim.x,a.y-aim.y)-Math.hypot(b.x-aim.x,b.y-aim.y))[0]
+   if(target){
+    topOf(target).hp-=dmg;target.flash=.05
+    if(Math.random()<.5)burst(aim.x,aim.y,'#ffd9a0',2,120)
+    for(const c of cells)if(c!==target&&c.stack.length&&Math.hypot(c.x-target.x,c.y-target.y)<CELL*1.3)topOf(c).hp-=dmg*.3
+    for(const c of cells)while(c.stack.length&&topOf(c).hp<=0)popLayer(c)
+   }else if(crystal.state==='free'&&Math.hypot(aim.x-crystal.x,aim.y-crystal.y)<crystal.r+6){
+    crystal.hp-=45*dt;crystal.jitter=.3
+    if(Math.random()<.6)burst(aim.x,aim.y,K.glow,2,160)
+    if(crystal.hp<=0){   // 결정이 깨지며 보석이 사방으로 빠르게 튐
+     crystal.state='broken';burst(crystal.x,crystal.y,K.glow,60,420);burst(crystal.x,crystal.y,'#ffffff',20,300);shake=.5
+     for(let i=0;i<4+LV;i++)spawnOre(crystal.x,crystal.y,0,true)
+     say('The crystal burst! Grab the gems, fast!',3)
+    }
+   }
   }
  }
- if(shotFx>0){shotFx-=dt;beam=beam||shotAt}
- // 발 수가 다 떨어졌는데 결정이 아직 바위 속이면 실패 (연쇄가 끝난 뒤 판정)
- if(!over&&shots<=0&&!exposed()&&!chain&&crystal.state!=='broken'&&!outSaid){outSaid=true;setTimeout(()=>{if(!over&&!exposed()&&!chain){say('Out of shots…',2.5);finish(false,'OUT OF SHOTS','The crystal is still stuck in the rock.')}else outSaid=false},1300)}
- if(combo>=2&&!over){say('CHAIN x'+(combo+1)+'!',1.8);combo=-99}
- for(const ch of chunks)if(t-ch.hot>.15)ch.charge=Math.max(0,ch.charge-dt)
- // 합금 판: 둘레 바위가 60% 넘게 깎이면 떨어짐
- for(const g of alloyGroups)if(!g.dropped&&g.border.filter(c=>c.stack.length&&!topOf(c).alloy).length<g.border.length*.4)dropAlloy(g)
- // 결정 상태
- if(crystal.state==='hidden'&&covering.some(c=>!c.stack.length)){crystal.state='free';say(LV===0?'I see it! Step 3: HOLD LEFT CLICK on the crystal until the bar is GREEN.':'I see it! HOLD on it to weaken to GREEN, then RIGHT CLICK!',4)}
- crystal.heat=Math.max(0,(crystal.heat||0)-dt)
- if(LV<2&&!zoneSaid&&crystal.state==='free'&&exposed()&&zoneOf(crystal.hp/crystal.max*100)==='good'){zoneSaid=true;say('GREEN! Stop the laser. RIGHT CLICK on the crystal!',4)}
- if(crystal.state==='hidden'&&t-crystal.hitAt>1)crystal.hp=Math.min(crystal.max,crystal.hp+crystal.max*EASY.regen*dt)
- if(crystal.state==='free'){
-  if(t-crystal.hitAt>1)crystal.hp=Math.min(crystal.max,crystal.hp+crystal.max*EASY.regen*dt)   // 가만두면 다시 단단해짐
-  crystal.jitter=Math.max(0,crystal.jitter-dt*1.5)
+ if(crystal.state==='hidden'&&covering.every(c=>!c.stack.length)){crystal.state='free';say('The crystal! Laser it, then catch the gems!',3.5)}
+ crystal.jitter=Math.max(0,crystal.jitter-dt*1.5)
+ // ── 로봇 팔(왼쪽): 조준점으로 다가감(최고 속도 있음), 놓으면 돌아옴 ──
+ arm.clog=Math.max(0,arm.clog-dt)
+ if(grabbing&&!over){
+  spend(COST.arm*dt)
+  const sp=arm.clog>0?.4:1   // 막히면 느려짐
+  const dx=aim.x-arm.x,dy=aim.y-arm.y,d=Math.hypot(dx,dy),step=Math.min(d,EASY.arm*sp*dt,d*12*dt+40*dt)
+  if(d>0){arm.x+=dx/d*step;arm.y+=dy/d*step}
+  arm.open=Math.min(1,arm.open+dt*5)
+ }else{
+  const dx=BASE.x-arm.x,dy=BASE.y-arm.y,d=Math.hypot(dx,dy),step=Math.min(d,1600*dt)
+  if(d>0){arm.x+=dx/d*step;arm.y+=dy/d*step}
+  arm.open=Math.max(0,arm.open-dt*5)
  }
- // 집게
- if(claw.state!=='home'){
-  claw.t+=dt
-  if(claw.state==='out'){
-   const k=Math.min(1,claw.t/.45),e=1-(1-k)**3
-   claw.x=BASE.x+(claw.tx-BASE.x)*e;claw.y=BASE.y+(claw.ty-BASE.y)*e;claw.open=1
-   if(k>=1){claw.state='grab';claw.t=0}
-  }else if(claw.state==='grab'){
-   claw.open=Math.max(claw.result&&claw.result!=='caught'?.35:0,1-claw.t/.25)
-   if(claw.t>.28&&!claw.result)resolveGrab()
-   if(claw.result&&claw.result!=='caught'&&claw.t>.5)claw.open=Math.min(1,(claw.t-.5)/.15)   // 빠져나가면 손이 다시 벌어짐
-   if(claw.t>.75){claw.state='back';claw.t=0;claw.sx=claw.x;claw.sy=claw.y}
-  }else if(claw.state==='back'){
-   const k=Math.min(1,claw.t/(claw.hold?.9:.5)),e=k*k
-   claw.x=claw.sx+(BASE.x-claw.sx)*e;claw.y=claw.sy+(BASE.y-claw.sy)*e
-   if(claw.hold){crystal.x=claw.x+Math.cos(Math.atan2(claw.y-BASE.y,claw.x-BASE.x))*30;crystal.y=claw.y+Math.sin(Math.atan2(claw.y-BASE.y,claw.x-BASE.x))*30}
-   if(k>=1){claw.state='home';if(claw.hold)finish(true,'CAUGHT!','The crystal is in the cargo hold.')}
+ arm.got=Math.max(0,arm.got-dt*3)
+ const sucking=grabbing&&!over&&arm.clog<=0
+ // ── 파편 움직임: 날아가다가 흡수 범위면 끌려옴, 손에 닿으면 획득, 광물이 화면 밖이면 잃음 ──
+ for(let i=minerals.length-1;i>=0;i--){
+  const m=minerals[i]
+  const d=Math.hypot(arm.x-m.x,arm.y-m.y)
+  if(sucking&&d<EASY.suck){
+   const f=(1-d/EASY.suck)*2600+500,a=Math.atan2(arm.y-m.y,arm.x-m.x)
+   m.vx+=Math.cos(a)*f*dt;m.vy+=Math.sin(a)*f*dt;m.vx*=.9;m.vy*=.9
+   if(d<22){
+    minerals.splice(i,1)
+    if(m.gem){gems.n++;pop(m.x,m.y-14,'+GEM','#ffffff');burst(m.x,m.y,K.glow,14,200);arm.got=1}
+    else if(m.k<0){   // 잡돌: 팔이 막히고 에너지 손해
+     junk.n++;spend(COST.junk);arm.clog=.8;pop(m.x,m.y-12,'JUNK -'+COST.junk+'⚡','#b0a89c');burst(m.x,m.y,'#8a8178',10,140)
+     sayOnce('junk','That was junk! Gray rock clogs the arm. Grab only glowing ore.',3.5)
+    }
+    else{haul[m.k]++;pop(m.x,m.y-12,'+'+ORE[m.k].name,ORE[m.k].col);arm.got=1}
+    continue
+   }
+  }else{m.vx*=.997;m.vy*=.997}
+  m.x+=m.vx*dt;m.y+=m.vy*dt;m.rot+=m.vr*dt
+  // 아래쪽 계기판 뒤(약 610) 아래로 가도 놓침
+  if(m.x<-20||m.x>W+20||m.y<-20||m.y>610){
+   minerals.splice(i,1);if(over||m.k<0&&!m.gem)continue   // 잡돌은 날아가도 괜찮음
+   lost.n++;pop(Math.max(40,Math.min(W-40,m.x)),Math.max(30,Math.min(590,m.y)),m.gem?'GEM LOST!':'LOST','#ff8a6a')
+   if(m.gem)sayOnce('gemLost','No! A gem got away!',2.5)
+   else sayOnce('lost','Ore escaped! Catch it before it flies off screen!',3)
   }
  }
  // ── 그리기 ──
+ shake=Math.max(0,shake-dt)
  ctx.clearRect(0,0,W,H)
  if(bg.complete&&bg.naturalWidth)ctx.drawImage(bg,0,0,W,H)
  else{ctx.fillStyle='#02070d';ctx.fillRect(0,0,W,H)}
- // 물체 뒤 빛
+ ctx.save();ctx.translate(rnd(-1,1)*shake*14,rnd(-1,1)*shake*14)
  let g=ctx.createRadialGradient(OX,OY,R*.3,OX,OY,R*1.6);g.addColorStop(0,K.glow+'30');g.addColorStop(1,K.glow+'00')
  ctx.fillStyle=g;ctx.fillRect(OX-R*1.6,OY-R*1.6,R*3.2,R*3.2)
- // 결정(바위 뒤에 있음, 바위가 깎이면 보임)
- if(crystal.state!=='broken'&&crystal.state!=='held')drawCrystal(crystal.x,crystal.y,1,t)
- // 바위 칸
- shake=Math.max(0,shake-dt)
- const bob=Math.sin(t*.8)*1.2
- ctx.save();ctx.translate(rnd(-1,1)*shake*14,bob+rnd(-1,1)*shake*14)
- // 칸을 겹 순서대로(바깥 겹이 위에) 그려 층이 쌓인 것처럼 보이게
- for(const l of [2,1,0])for(const c of cells){if(l===0)c.flash=Math.max(0,c.flash-dt);const top=c.stack[c.stack.length-1];if(top&&top.l===l)rockCell(c)}
- // 균열선: 빛나는 금
- ctx.save();ctx.lineCap='round';ctx.shadowColor='#8ff3ff';ctx.shadowBlur=6
- for(const f of faults){if(!f.a.stack.length&&!f.b.stack.length)continue;if(f.a.alloyGroup&&topOf(f.a)?.alloy||f.b.alloyGroup&&topOf(f.b)?.alloy)continue
-  ctx.strokeStyle='#bff4ff';ctx.globalAlpha=.32+.1*Math.sin(t*2+f.x1*.05);ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(f.x1,f.y1);ctx.lineTo(f.x2,f.y2);ctx.stroke()}
- ctx.globalAlpha=1
- // 약점 ◇ (충전되면 고리가 참)
- for(const ch of chunks){const n=ch.node;if(!n)continue;const q=.6+.4*Math.sin(t*5+ch.sx)
-  ctx.save();ctx.translate(n.x,n.y);ctx.rotate(Math.PI/4);ctx.strokeStyle='#eaffff';ctx.fillStyle='#7ff6ff'+(q*120+80|0).toString(16).padStart(2,'0');ctx.lineWidth=2;ctx.shadowBlur=14
-  ctx.fillRect(-6,-6,12,12);ctx.strokeRect(-6,-6,12,12);ctx.restore()
-  if(ch.charge>0){ctx.strokeStyle='#ffffff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(n.x,n.y,15,-Math.PI/2,-Math.PI/2+Math.PI*2*ch.charge/.5);ctx.stroke()}}
- ctx.restore()
- // 스캔: 위에서 아래로 훑으며 가스·결정 위치를 보여 주고 사라짐
- const sa=scanT<SCAN?1:Math.max(0,1-(scanT-SCAN)/1.5)
- if(sa>0){const sy=OY-R*1.2+Math.min(1,scanT/(SCAN*.8))*R*2.4
-  ctx.save()
-  if(scanT<SCAN){ctx.globalCompositeOperation='lighter';const gr=ctx.createLinearGradient(0,sy-40,0,sy);gr.addColorStop(0,'#29cff400');gr.addColorStop(1,'#29cff455');ctx.fillStyle=gr;ctx.fillRect(OX-R*1.25,sy-40,R*2.5,40)
-   ctx.strokeStyle='#bffcff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(OX-R*1.25,sy);ctx.lineTo(OX+R*1.25,sy);ctx.stroke();ctx.globalCompositeOperation='source-over'}
-  ctx.globalAlpha=sa;ctx.setLineDash([5,4]);ctx.lineWidth=2;ctx.font='bold 13px monospace';ctx.textAlign='center'
-  for(const c of gasCells)if(c.y<sy&&c.stack.some(i=>i.gas)){ctx.strokeStyle='#ff9a3d';ctx.beginPath();ctx.arc(c.x,c.y,15,0,7);ctx.stroke();ctx.fillStyle='#ffb36a';ctx.fillText('GAS',c.x,c.y-20)}
-  if(crystal.y<sy&&crystal.state==='hidden'){ctx.strokeStyle=K.glow;ctx.beginPath();ctx.arc(crystal.x,crystal.y,crystal.r+6,0,7);ctx.stroke();ctx.fillStyle=K.glow;ctx.fillText('CRYSTAL',crystal.x,crystal.y-crystal.r-14)}
-  ctx.restore()}
- if(LV===0&&crystal.state==='hidden'){ctx.save();ctx.setLineDash([5,4]);ctx.strokeStyle=K.glow;ctx.globalAlpha=.55;ctx.lineWidth=2;ctx.beginPath();ctx.arc(crystal.x,crystal.y,crystal.r+6,0,7);ctx.stroke();ctx.restore()}
- if(guideChunk&&!chunkSaid&&guideChunk.node&&scanT>=SCAN){const n=guideChunk.node,q=Math.sin(t*6)
-  ctx.save();ctx.strokeStyle='#ffe27a';ctx.fillStyle='#ffe27a';ctx.shadowColor='#ffcf3a';ctx.shadowBlur=14;ctx.lineWidth=3
-  ctx.beginPath();ctx.arc(n.x,n.y,24+q*4,0,7);ctx.stroke()
-  ctx.beginPath();ctx.moveTo(n.x,n.y-32-q*5);ctx.lineTo(n.x-11,n.y-52-q*5);ctx.lineTo(n.x+11,n.y-52-q*5);ctx.fill()
-  ctx.font='bold 14px monospace';ctx.textAlign='center';ctx.fillText('CLICK HERE',n.x,n.y-60-q*5);ctx.restore()}
- // 날아가는 판(덩어리)
- for(let i=slabs.length-1;i>=0;i--){const p=slabs[i];p.life-=dt;if(p.life<=0){slabs.splice(i,1);continue}
-  p.x+=p.vx*dt;p.y+=p.vy*dt;p.rot+=p.vr*dt
-  const [r,gg,b]=LAYER[p.it.l].col,m=p.c.light
-  ctx.save();ctx.globalAlpha=Math.min(1,p.life);ctx.translate(p.x,p.y);ctx.rotate(p.rot)
-  ctx.fillStyle=p.it.alloy?'#8d98a3':p.it.gas?'#d9772a':`rgb(${r*m+20|0},${gg*m+20|0},${b*m+20|0})`
-  ctx.beginPath();for(let k=0;k<6;k++){const a=k/6*Math.PI*2+p.c.seed*2;ctx.lineTo(Math.cos(a)*CELL*.62,Math.sin(a)*CELL*.62)}ctx.fill();ctx.strokeStyle='#0006';ctx.stroke();ctx.restore()}
+ if(crystal.state!=='broken')drawCrystal(t)
+ for(const l of [2,1,0])for(const c of cells){if(l===0)c.flash=Math.max(0,c.flash-dt);const top=topOf(c);if(top&&top.l===l)rockCell(c)}
+ // 바위 틈으로 결정 빛이 새어 나옴
+ if(crystal.state==='hidden'){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.2+.08*Math.sin(t*3)
+  g=ctx.createRadialGradient(crystal.x,crystal.y,0,crystal.x,crystal.y,crystal.r*2);g.addColorStop(0,K.glow);g.addColorStop(1,K.glow+'00')
+  ctx.fillStyle=g;ctx.fillRect(crystal.x-80,crystal.y-80,160,160);ctx.restore()}
  // 폭발 고리
  for(let i=rings.length-1;i>=0;i--){const p=rings[i];p.life-=dt;if(p.life<=0){rings.splice(i,1);continue};p.r+=320*dt
   ctx.save();ctx.globalAlpha=p.life*2;ctx.strokeStyle='#ffb36a';ctx.lineWidth=6;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.stroke();ctx.restore()}
- // 결정에 열이 닿으면 빨갛게 경고
- if(crystal.heat>0&&crystal.state==='hidden'){ctx.save();ctx.globalAlpha=crystal.heat*1.6;ctx.strokeStyle='#ff5a3a';ctx.shadowColor='#ff3a1a';ctx.shadowBlur=16;ctx.lineWidth=3;ctx.beginPath();ctx.arc(crystal.x,crystal.y,crystal.r+4+Math.sin(t*20)*3,0,7);ctx.stroke();ctx.restore()}
  ctx.restore()
- // 속층 사이로 결정 빛이 새어 나옴
- if(crystal.state==='hidden'){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.18+.08*Math.sin(t*3)
-  g=ctx.createRadialGradient(crystal.x,crystal.y,0,crystal.x,crystal.y,crystal.r*2);g.addColorStop(0,K.glow);g.addColorStop(1,K.glow+'00')
-  ctx.fillStyle=g;ctx.fillRect(crystal.x-80,crystal.y-80,160,160);ctx.restore()}
- if(crystal.state==='held')drawCrystal(crystal.x,crystal.y,.8,t)
+ // 부스러기(작은 먼지, 잡을 수 없음)
+ for(let i=chips.length-1;i>=0;i--){const p=chips[i];p.life-=dt;if(p.life<=0){chips.splice(i,1);continue}
+  p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.98;p.vy*=.98;p.rot+=p.vr*dt
+  ctx.save();ctx.globalAlpha=Math.min(1,p.life*2);ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.fillStyle=p.col;ctx.fillRect(-p.sz/2,-p.sz/2,p.sz,p.sz*.7);ctx.restore()}
+ for(const m of minerals)if(m.k<0&&!m.gem)drawMineral(m,t)   // 잡돌 먼저, 광물은 위에
+ for(const m of minerals)if(m.k>=0||m.gem)drawMineral(m,t)
  // 레이저: 앞 유리 좌우 아래 모서리에서
  if(beam){
   ctx.save();ctx.globalCompositeOperation='lighter'
   for(const gx of [69,1530]){
-   for(const [w,c] of [[14,'#1fb8ff44'],[6,'#7ff6ffcc'],[2,'#ffffff']]){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(gx,603);ctx.lineTo(beam.x,beam.y);ctx.stroke()}
-   ctx.fillStyle='#bff8ff';ctx.beginPath();ctx.arc(gx,603,12,0,7);ctx.fill()
+   for(const [w,c] of [[14,'#ff5a3a44'],[6,'#ff9a6acc'],[2,'#ffffff']]){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(gx,603);ctx.lineTo(beam.x,beam.y);ctx.stroke()}
+   ctx.fillStyle='#ffd0b8';ctx.beginPath();ctx.arc(gx,603,12,0,7);ctx.fill()
   }
-  g=ctx.createRadialGradient(beam.x,beam.y,0,beam.x,beam.y,26);g.addColorStop(0,'#ffffff');g.addColorStop(1,'#7ff6ff00')
+  g=ctx.createRadialGradient(beam.x,beam.y,0,beam.x,beam.y,26);g.addColorStop(0,'#ffffff');g.addColorStop(1,'#ff9a6a00')
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(beam.x,beam.y,26,0,7);ctx.fill()
   ctx.restore()
  }
- // 파편
- for(let i=chips.length-1;i>=0;i--){const p=chips[i];p.life-=dt;if(p.life<=0){chips.splice(i,1);continue}
-  p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.98;p.vy*=.98;p.rot+=p.vr*dt
-  ctx.save();ctx.globalAlpha=Math.min(1,p.life*2);ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.fillStyle=p.col;ctx.fillRect(-p.sz/2,-p.sz/2,p.sz,p.sz*.7);ctx.restore()}
+ drawArm(t)
  ctx.save();ctx.globalCompositeOperation='lighter'
  for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=dt;if(p.life<=0){sparks.splice(i,1);continue}
   p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.95;p.vy*=.95;ctx.globalAlpha=Math.min(1,p.life/p.max*1.5);ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.s,p.s)}
  ctx.restore()
- drawClaw(t)
- // 조준점
+ // 획득·놓침 글씨
+ ctx.save();ctx.font='bold 16px monospace';ctx.textAlign='center'
+ for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.life-=dt;if(p.life<=0){pops.splice(i,1);continue};p.y-=40*dt
+  ctx.globalAlpha=Math.min(1,p.life*2);ctx.fillStyle=p.col;ctx.shadowColor=p.col;ctx.shadowBlur=8;ctx.fillText(p.text,p.x,p.y)}
+ ctx.restore()
+ // 조준점: 레이저 중엔 주황, 팔 중엔 초록
  if(!over){
-  const onC=crystal.state==='free'&&Math.hypot(aim.x-crystal.x,aim.y-crystal.y)<crystal.r+20
-  ctx.save();ctx.strokeStyle=onC?'#7dffb0':'#6fefff';ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=10;ctx.lineWidth=2.2;ctx.globalAlpha=.9
-  ctx.beginPath();ctx.arc(aim.x,aim.y,22,0,7);ctx.stroke();ctx.beginPath();ctx.arc(aim.x,aim.y,3,0,7);ctx.stroke()
-  for(const a of [0,1.57,3.14,4.71]){ctx.beginPath();ctx.moveTo(aim.x+Math.cos(a)*12,aim.y+Math.sin(a)*12);ctx.lineTo(aim.x+Math.cos(a)*30,aim.y+Math.sin(a)*30);ctx.stroke()}
+  ctx.save();ctx.strokeStyle=lasering?'#ff9a6a':grabbing?'#7dffb0':'#6fefff';ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=10;ctx.lineWidth=2.2;ctx.globalAlpha=.9
+  ctx.beginPath();ctx.arc(aim.x,aim.y,20,0,7);ctx.stroke();ctx.beginPath();ctx.arc(aim.x,aim.y,3,0,7);ctx.stroke()
+  for(const a of [0,1.57,3.14,4.71]){ctx.beginPath();ctx.moveTo(aim.x+Math.cos(a)*11,aim.y+Math.sin(a)*11);ctx.lineTo(aim.x+Math.cos(a)*28,aim.y+Math.sin(a)*28);ctx.stroke()}
   ctx.restore()
  }
  // ── HUD ──
  $('time').textContent=Math.ceil(timeLeft);$('timeBar').style.width=timeLeft/EASY.time*100+'%'
  $('eBar').style.width=Math.min(100,energy/10)+'%';$('eNum').textContent=Math.round(energy)
  $('energy').classList.toggle('low',energy<150)
- $('shotDots').textContent='◆'.repeat(Math.max(0,shots))||'0';$('shots').classList.toggle('none',shots<=0)
- $('gName').textContent=crystal.state==='hidden'?'CRYSTAL (HIDDEN)':'CRYSTAL';$('gauge').classList.toggle('hot',crystal.heat>0)
- {const p=crystal.hp/crystal.max*100,z=zoneOf(p);$('cBar').style.width=p+'%';$('cBar').style.background=z==='good'?'#7dffb0':z==='weak'?'#ff8a6a':'#ffd25e'}
+ $('hOre').textContent=haul.reduce((s,n)=>s+n,0);$('hGem').textContent=gems.n;$('hLost').textContent=lost.n;$('hJunk').textContent=junk.n
 }
 requestAnimationFrame(frame)
-window.__cap={crystal,cells,covering,claw,chunks,gasCells,alloyGroups,get scanT(){return scanT},get energy(){return energy},finish}
+window.__cap={crystal,cells,covering,minerals,arm,haul,gems,lost,junk,get energy(){return energy},finish}
 </script></html>
