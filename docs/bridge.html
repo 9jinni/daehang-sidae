@@ -331,7 +331,7 @@ function fly(now){
  }
  for(let i=beams.length-1;i>=0;i--){
   const b=beams[i];b.life-=dt;if(b.life<=0){beams.splice(i,1);continue}
-  const gx=b.side?1108:672,gy=520
+  const gx=b.side?1585:15,gy=545   // 광선은 앞 유리 좌우 끝(아래 모서리)에서 나감
   ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=b.life/.09
   for(const [w,c] of [[16,'#1fb8ff55'],[7,'#7ff6ffcc'],[2.5,'#ffffff']]){
    ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(b.tx,b.ty);ctx.stroke()}
