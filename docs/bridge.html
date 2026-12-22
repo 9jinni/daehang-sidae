@@ -253,7 +253,7 @@ let signal=null,sigNext=performance.now()/1000+(new URLSearchParams(location.sea
 const sigImg=new Image();sigImg.src='capture-signal.webp'
 function spawnSignal(){
  // 채집 연습 중(성공 2번 전)에는 쉬운 행성 조각이 앞쪽 가까이, 시간 넉넉히
- const practice=(+localStorage.captureLevel||0)<2
+ const practice=(+localStorage.mineLevel||0)<2
  const [kind,col,name]=SIG_KINDS[practice?0:Math.floor(Math.random()*3)]
  const yaw=(Math.random()-.5)*(practice?.5:1.6),pit=(Math.random()-.5)*(practice?.2:.5),T=practice?85:55
  signal={kind,col,name,x:Math.sin(yaw)*Math.cos(pit),y:Math.sin(pit),z:Math.cos(yaw)*Math.cos(pit),D:practice?22+Math.random()*4:38+Math.random()*14,t:T,max:T,done:false}
@@ -268,8 +268,8 @@ function drawSignal(dt){
   g.D-=ship.speed*1.6*dt*Math.max(-.3,g.z)   // 그쪽을 향해 날아야 가까워짐
   g.D=Math.max(0,g.D)
   if(g.t<=0){say('Signal lost… Too slow.',3,5);signal=null;sigNext=now+45+Math.random()*25;return}
-  if(g.D<2.5&&g.z>.9){g.done=true;ship.speed=Math.min(ship.speed,.2);say('We are here! Get the claw ready!',2.5,3)
-   setTimeout(()=>location.href='capture.html?k='+g.kind,1400)}
+  if(g.D<2.5&&g.z>.9){g.done=true;ship.speed=Math.min(ship.speed,.2);say('We are here! Send out the mining ship!',2.5,3)
+   setTimeout(()=>location.href='mining.html?k='+g.kind,1400)}
  }
  const pulse=.8+.2*Math.sin(now*4)
  if(g.z>.15){

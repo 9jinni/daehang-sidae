@@ -1,0 +1,475 @@
+<!doctype html><html lang="ko"><meta charset=utf-8><title>Mining</title>
+<!-- 채굴 미니게임: 함교에서 빛나는 별에 다가가면 들어옴.
+     1) 연출: 레버 → 엔진 → 고정 장치 풀림 → 발사 통로 → 모선에서 채굴선 출발 → 행성으로 → 착륙 → 흡입구 내림 (클릭·스페이스 = 건너뛰기)
+     2) 지층 레이더 퍼즐: 땅속 단면을 레이더로 봄. 흡입구(배 뒤쪽)에서 광선을 쏘면 처음 닿은 곳 둘레의 흙이 사라짐. 광선 수는 정해져 있음.
+        흙(부서짐) · 단단한 암반(안 부서짐) · 빈 굴과 길 · 용암(뚫으면 흘러내림, 광물을 태움) · 우주 생물(깨면 광물을 먹거나 흡입구를 묾)
+        광물은 중력으로 떨어지다가, 흡입구 아래 구멍까지 빈 길이 이어지면 빨려 올라옴.
+     결과는 localStorage.capturePending에 남기고 채굴반(salvage-board.html)이 열릴 때 저장에 합침.
+     단계: localStorage.mineLevel(성공 횟수) 0·1 = 연습, 2 이상 = 본게임. 시험: ?skip=1 이면 연출 건너뜀 -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#02070d;color:#cefbff;font-family:monospace;overflow:hidden;user-select:none}
+main{position:absolute;inset:0;container-type:inline-size;overflow:hidden;cursor:crosshair}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .5s}
+.cut #frame,.cut .hud{opacity:0}
+.hud{position:absolute;pointer-events:none;color:#a4faff;text-shadow:0 0 6px #29cff4,0 0 3px #000;transition:opacity .4s}
+#title{left:50%;top:3.4%;transform:translateX(-50%);font:bold 1.15cqw monospace;letter-spacing:.18em;white-space:nowrap}
+#sub{left:50%;top:8.5%;transform:translateX(-50%);width:max-content;max-width:46cqw;font:bold 1.1cqw sans-serif;color:#eaffff;background:#010a12d9;padding:.3cqw .9cqw;border-left:3px solid #ffc860;opacity:0;display:flex;gap:.6cqw;align-items:center;z-index:2}
+#sub.on{opacity:1}#sub b{color:#ffc860}
+#sub i{flex:none;width:2.6cqw;height:2.6cqw;border-radius:3px;border:1px solid #6fefff66;background:#0a1d2a url(reina-comm.png) 50% 28%/160% auto no-repeat}
+#left{left:4.5%;top:5%;font:bold .95cqw monospace;letter-spacing:.1em;line-height:1.5}
+#left b,#right b{font-size:1.6cqw;color:#eaffff}
+#left.low b{color:#ff8a6a}
+#pips{display:flex;flex-wrap:wrap;gap:.22cqw;width:15cqw}
+#pips i{width:.5cqw;height:1.1cqw;border-radius:1px;background:#ffb057;box-shadow:0 0 5px #ff8a2a}
+#pips i.off{background:#26333c;box-shadow:none}
+#right{right:4.5%;top:5%;text-align:right;font:bold .95cqw monospace;letter-spacing:.1em;line-height:1.5}
+#right .lost{color:#ff8a6a}
+#leave{position:absolute;right:4.5%;top:18.5%;padding:.3cqw .9cqw;font:bold .95cqw monospace;letter-spacing:.1em;color:#a4faff;background:#02121ecc;border:1px solid #6fefff88;border-radius:3px;cursor:pointer}
+.cut #leave{display:none}
+#skip{position:absolute;right:3%;bottom:2.4%;font:bold 1cqw monospace;letter-spacing:.15em;opacity:.7;display:none;pointer-events:none}
+.cut #skip{display:block}
+#end{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:34cqw;padding:1.5cqw 2.4cqw;text-align:center;background:#021422ee;border:1px solid #6fefffaa;border-radius:8px;box-shadow:0 0 2cqw #29cff455;font:bold 1.1cqw monospace;color:#eaffff;cursor:default;z-index:3}
+#end h2{margin:0 0 .6cqw;font-size:2.4cqw;letter-spacing:.15em}#end p{margin:.4cqw 0;opacity:.85}
+#end button{margin:1cqw .4cqw 0;padding:.6cqw 1.4cqw;font:bold 1.1cqw monospace;letter-spacing:.1em;color:#021422;background:#7ff6ff;border:0;border-radius:4px;cursor:pointer}
+#end[hidden]{display:none}
+</style>
+<main id="main" class="cut"><canvas id="cv" width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
+<div class="hud" id="title"></div>
+<div class="hud" id="sub"><i></i><span><b>REINA:</b> <span id="line"></span></span></div>
+<div class="hud" id="left">SHOTS <b id="nShot"></b><div id="pips"></div>⚡ <span id="nE"></span></div>
+<div class="hud" id="right">ORE <b id="nOre">0</b><br><span class="lost">LOST <span id="nLost">0</span></span></div>
+<button id="leave">TAKE OFF &gt;</button>
+<div id="skip">CLICK: SKIP &gt;&gt;</div>
+<div id="end" hidden><h2 id="endTitle"></h2><p id="endText"></p><p id="endReward"></p><button id="back">BRIDGE &gt;</button><button id="sell">REFINE &gt;</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const cv=$('cv'),ctx=cv.getContext('2d'),W=1600,H=739
+const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+const ease=p=>p<.5?2*p*p:1-(2-2*p)**2/2
+const img=src=>{const i=new Image();i.src=src;return i},ready=i=>i.complete&&i.naturalWidth>0
+const ART={}
+for(const n of ['cut-lever','cut-engine','cut-clamp','cut-hangar','cut-mothership','cut-planet','cut-landing','mine-ship','mine-creature'])ART[n]=img(n+'.webp')
+const oreImg=img('capture-ores.webp'),rockImg=img('capture-rock.webp'),bg=img('space-bg.png')
+const Q=new URLSearchParams(location.search)
+// ── 별 종류: 이름 · 보석 금속 번호 · 색 · 보석 값 ──
+const KINDS={shard:{name:'PLANET SHARD',k:4,glow:'#6ff6ff',gem:32000},isle:{name:'SPACE ISLE',k:3,glow:'#ffcf6a',gem:26000},wreck:{name:'OLD WRECK',k:5,glow:'#c493ff',gem:42000}}
+const kindKey=KINDS[Q.get('k')]?Q.get('k'):'shard',K=KINDS[kindKey]
+const ORE=[{k:0,name:'Iron',col:'#7ff6ff',v:1500},{k:1,name:'Rhenium',col:'#7dffb0',v:3000},{k:2,name:'Osmium',col:'#c493ff',v:5000},{k:3,name:'Iridium',col:'#ffd25e',v:8000}]
+const CHUNK=5   // 땅속 광물 한 덩이 = 금속 5개
+// ── 단계 ──
+const LV=Math.min(2,+localStorage.mineLevel||0)
+const EASY=[
+ {ore:5,gem:0,caves:5,roads:2,bed:4,lava:0,bugs:0,f:1.6,tag:'TRAINING 1/2'},
+ {ore:7,gem:1,caves:6,roads:2,bed:7,lava:2,bugs:0,f:1.35,tag:'TRAINING 2/2'},
+ {ore:9,gem:2,caves:7,roads:3,bed:10,lava:3,bugs:2,f:1.2,tag:''}][LV]
+$('title').textContent='GROUND RADAR · '+K.name+(EASY.tag?' · '+EASY.tag:'')
+// ── 함선 에너지(정제실 power) ──
+const save=JSON.parse(localStorage.voyage1||'{}'),pending=JSON.parse(localStorage.capturePending||'{"energy":0,"metals":[]}')
+let energy=Math.max(0,(save.power??0)-pending.energy,300),used=0
+const SHOT_E=10,BITE_E=40
+function spend(n){const v=Math.min(energy,n);energy-=v;used+=v}
+let subTimer
+function say(text,sec=3){$('line').textContent=text;$('sub').classList.add('on');clearTimeout(subTimer);subTimer=setTimeout(()=>$('sub').classList.remove('on'),sec*1000)}
+const said={},sayOnce=(k,t,s)=>{if(!said[k]){said[k]=1;say(t,s)}}
+
+// ══ 땅속 칸 ══
+const C=12,GX=44,GY=190,COLS=126,ROWS=32
+const EMPTY=0,DIRT=1,BED=2,LAVA=3
+let g=new Uint8Array(COLS*ROWS)
+const id=(c,r)=>r*COLS+c,inG=(c,r)=>c>=0&&r>=0&&c<COLS&&r<ROWS
+const at=(c,r)=>inG(c,r)?g[id(c,r)]:r<0?EMPTY:BED
+const px=c=>GX+(c+.5)*C,py=r=>GY+(r+.5)*C
+const BLAST=3.7   // 광선 한 발이 없애는 반지름(칸)
+let ores=[],bugs=[],shots=0,shotsMax=0,total=0
+function disc(cx,cy,rx,ry,type,only){for(let r=Math.floor(cy-ry);r<=cy+ry;r++)for(let c=Math.floor(cx-rx);c<=cx+rx;c++)if(inG(c,r)&&r>1&&((c-cx)/rx)**2+((r-cy)/ry)**2<=1&&(only===undefined||g[id(c,r)]===only))g[id(c,r)]=type}
+// 이미 판 곳은 0, 흙은 1로 세어 가장 가까운 광물까지 이어 가며 필요한 흙 칸 수를 어림함 → 광선 수를 정함
+function digCost(){
+ const zero=new Uint8Array(g.length);let sum=0,left=ores.map(o=>id(o.c,o.r))
+ while(left.length){
+  const D=new Float32Array(g.length).fill(1e9),from=new Int32Array(g.length).fill(-1),B=[[]]
+  for(let c=6;c<COLS-14;c++){const i=id(c,0);if(g[i]===DIRT||g[i]===EMPTY){D[i]=g[i]===DIRT&&!zero[i]?1:0;(B[D[i]]??=[]).push(i)}}
+  let hit=-1
+  for(let d=0;d<B.length&&hit<0;d++){const q=B[d]||[];for(let n=0;n<q.length;n++){const i=q[n];if(D[i]!==d)continue
+   if(left.includes(i)){hit=i;break}
+   const c=i%COLS,r=i/COLS|0
+   for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){const cc=c+x,rr=r+y;if(!inG(cc,rr))continue;const j=id(cc,rr);if(g[j]===BED||g[j]===LAVA)continue
+    const nd=d+(g[j]===EMPTY||zero[j]?0:1);if(nd<D[j]){D[j]=nd;from[j]=i;(B[nd]??=[]).push(j)}}}}
+  if(hit<0)return Infinity
+  sum+=D[hit];left=left.filter(i=>i!==hit)
+  for(let i=hit;i>=0;i=from[i]){const c=i%COLS,r=i/COLS|0;for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++)if(inG(c+x,r+y)&&g[id(c+x,r+y)]===DIRT)zero[id(c+x,r+y)]=1}
+ }
+ return sum
+}
+function build(){
+ for(let tries=0;tries<60;tries++){
+  g.fill(DIRT);ores=[];bugs=[]
+  // 암반: 옆으로 누운 판
+  for(let i=0;i<EASY.bed;i++){let c=rnd(4,COLS-4),r=rnd(5,ROWS-4),a=rnd(-.35,.35);const n=ri(8,18);for(let k=0;k<n;k++){disc(c,r,1.8,1.4,BED);c+=Math.cos(a)*1.3;r+=Math.sin(a)*1.3;a+=rnd(-.15,.15)}}
+  // 길(옛 굴): 구불구불
+  for(let i=0;i<EASY.roads;i++){let c=rnd(5,COLS*.5),r=rnd(7,ROWS-6),a=rnd(-.3,.3);const n=ri(22,40);for(let k=0;k<n;k++){disc(c,r,1.5,1.5,EMPTY);c+=Math.cos(a)*1.2;r+=Math.sin(a)*1.2;a=clamp(a+rnd(-.3,.3),-.7,.7);if(r<6||r>ROWS-4)a=-a}}
+  // 빈 굴
+  const caves=[]
+  for(let i=0;i<EASY.caves;i++){const c=10+(COLS-22)*(i+rnd(.15,.85))/EASY.caves,r=rnd(10,ROWS-5),rx=rnd(3.5,6),ry=rnd(2.2,3.4);disc(c,r,rx,ry,EMPTY);disc(c+rnd(-3,3),r+rnd(-1,1),rx*.7,ry*.8,EMPTY);caves.push([Math.round(c),Math.round(r)])}
+  // 용암 주머니: 굴과 겹치지 않게
+  let lava=0
+  for(let k=0;k<60&&lava<EASY.lava;k++){const c=ri(12,COLS-14),r=ri(9,ROWS-6);let ok=true;for(let y=-5;y<=5&&ok;y++)for(let x=-8;x<=8;x++)if(at(c+x,r+y)===EMPTY||at(c+x,r+y)===LAVA){ok=false;break}
+   if(ok){disc(c,r,rnd(3.5,5.5),rnd(1.8,2.6),LAVA);lava++}}
+  if(lava<EASY.lava)continue
+  // 생물: 굴에서 잠자는 중
+  const lairs=[...caves].filter(([c,r])=>at(c,r)===EMPTY).sort(()=>Math.random()-.5)
+  for(const [c,r] of lairs.slice(0,EASY.bugs)){let y=r;while(at(c,y+1)===EMPTY)y++;bugs.push({c,r:y,x:px(c),y:py(y),awake:false,t:0,dir:1,hp:1})}
+  if(bugs.length<EASY.bugs)continue
+  // 광물: 깊을수록 비쌈. 절반은 굴 안, 나머지는 흙 속
+  const put=(gem,inCave)=>{for(let k=0;k<200;k++){
+   let c,r;if(inCave){const v=caves[ri(0,caves.length-1)];c=v[0]+ri(-2,2);r=v[1]}else{c=ri(8,COLS-14);r=ri(gem?ROWS-11:7,ROWS-3)}
+   const t=at(c,r);if(inCave?t!==EMPTY:t!==DIRT)continue
+   let bad=false;for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++)if(at(c+x,r+y)===LAVA)bad=true
+   if(bad||ores.some(o=>Math.hypot(o.c-c,o.r-r)<(inCave?1.5:6)))continue
+   g[id(c,r)]=EMPTY
+   const d=r/ROWS+rnd(-.15,.15);ores.push({c,r,x:px(c),y:py(r),gem,k:d<.4?0:d<.6?1:d<.8?2:3,rot:rnd(0,6),t:0,state:'rest'});return true}}
+  for(let i=0;i<EASY.ore;i++)put(false,i%2===0)
+  for(let i=0;i<EASY.gem;i++)put(true,false)
+  if(ores.length<EASY.ore+EASY.gem)continue
+  const cost=digCost();if(!isFinite(cost))continue
+  shots=shotsMax=clamp(Math.ceil(cost/3.4*EASY.f)+2,6,26);total=ores.length;return
+ }
+}
+build()
+
+// ══ 채굴선·광선·흡입 ══
+const ship={nx:GX+COLS*C*.45,vx:0,goal:null,lift:0,gulp:0}   // nx = 흡입구(배 뒤쪽 끝)의 x
+const NOZ=.406,SW=200,SH=100                       // 그림에서 흡입구 위치(가운데에서 왼쪽으로 SW의 비율), 배 크기
+const nozC=()=>Math.floor((ship.nx-GX)/C)
+const aim={x:ship.nx,y:GY+200},keys={}
+let dist=new Int32Array(g.length).fill(-1),dirty=true,lastNoz=-1
+let phase='cut',over=false,beam=null,shake=0,reveal=0,idle=0
+const haul=[0,0,0,0];let gems=0,lost=0,kills=0
+// 흡입구 아래 구멍에서 빈칸을 따라 퍼지는 거리. 이 값이 있는 칸의 광물은 빨려 올라옴
+function flow(){
+ dist.fill(-1);const q=[],n=nozC();lastNoz=n
+ for(let c=n-3;c<=n+3;c++)if(inG(c,0)&&g[id(c,0)]===EMPTY){dist[id(c,0)]=0;q.push(id(c,0))}
+ for(let h=0;h<q.length;h++){const i=q[h],c=i%COLS,r=i/COLS|0
+  for(const [x,y] of [[0,1],[1,0],[-1,0],[0,-1]]){if(!inG(c+x,r+y))continue;const j=id(c+x,r+y);if(g[j]===EMPTY&&dist[j]<0){dist[j]=dist[i]+1;q.push(j)}}}
+}
+const nozY=GY-6
+// 조준선: 빈 곳은 지나가고 처음 막힌 곳에서 터짐
+function trace(){
+ let dx=aim.x-ship.nx,dy=Math.max(14,aim.y-nozY);const d=Math.hypot(dx,dy);dx/=d;dy/=d
+ let x=ship.nx,y=nozY
+ for(let i=0;i<500;i++){x+=dx*4;y+=dy*4;const c=Math.floor((x-GX)/C),r=Math.floor((y-GY)/C);const t=at(c,r);if(t!==EMPTY)return{x,y,t}}
+ return{x,y,t:BED}
+}
+function fire(){
+ if(phase!=='play'||over||beam)return
+ if(shots<=0){say('No shots left!',2);return}
+ if(energy<SHOT_E){sayOnce('noE','No energy left!',2);return}
+ shots--;spend(SHOT_E);const p=trace();beam={...p,sx:ship.nx,t:0,hit:false};idle=0
+}
+const sparks=[],rings=[],pops=[],bits=[]
+function burst(x,y,col,n,v=180){for(let i=0;i<n;i++){const a=rnd(0,7),s=rnd(20,v);sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rnd(.2,.6),c:col,s:rnd(1.5,4)})}}
+const pop=(x,y,text,col)=>pops.push({x:clamp(x,90,W-90),y,text,col,life:1.1})
+function blast(b){
+ const cx=(b.x-GX)/C-.5,cy=(b.y-GY)/C-.5;let n=0
+ for(let r=Math.floor(cy-5);r<=cy+5;r++)for(let c=Math.floor(cx-5);c<=cx+5;c++)if(inG(c,r)&&g[id(c,r)]===DIRT&&Math.hypot(c-cx,r-cy)<=BLAST+Math.sin(c*1.7+r*2.3)*.35){g[id(c,r)]=EMPTY;n++;if(Math.random()<.5)bits.push({x:px(c),y:py(r),vx:rnd(-120,120),vy:rnd(-160,40),life:rnd(.4,.9),s:rnd(3,7)})}
+ dirty=true;shake=.35;rings.push({x:b.x,y:b.y,r:8,life:.45});burst(b.x,b.y,'#ffb36a',26,300);burst(b.x,b.y,'#fff',8,180)
+ if(b.t===BED&&n<8){pop(b.x,b.y-20,'TOO HARD','#b9c6d2');sayOnce('bed','That rock never breaks! Go around it.',3)}
+ for(let i=bugs.length-1;i>=0;i--){const m=bugs[i],d=Math.hypot(m.x-b.x,m.y-b.y)
+  if(d<(BLAST+.6)*C){bugs.splice(i,1);kills++;burst(m.x,m.y,'#ff5ad0',40,260);pop(m.x,m.y-20,'ZAPPED!','#ff8ae0')}
+  else if(d<C*11)wake(m)}
+}
+function wake(m){if(m.awake)return;m.awake=true;m.t=.5;pop(m.x,m.y-24,'!','#ff5ad0');sayOnce('bug','A creature woke up! It eats ore. Zap it!',3.2)}
+
+// 물리: 광물 떨어짐·빨려 감, 용암 흐름, 생물
+let lavaT=0
+function step(dt){
+ // 배 이동(A/D·화살표, 또는 땅 위를 클릭)
+ let dir=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)
+ if(dir)ship.goal=null
+ else if(ship.goal!==null){const d=ship.goal-ship.nx;if(Math.abs(d)<4)ship.goal=null;else dir=Math.sign(d)}
+ ship.vx+=((beam?0:dir*330)-ship.vx)*Math.min(1,dt*9)
+ ship.nx=clamp(ship.nx+ship.vx*dt,GX+C*5,GX+C*(COLS-13))
+ ship.gulp=Math.max(0,ship.gulp-dt*3)
+ if(beam){beam.t+=dt;if(!beam.hit&&beam.t>.16){beam.hit=true;blast(beam)}if(beam.t>.42)beam=null}
+ lavaT+=dt
+ if(lavaT>.07){lavaT=0
+  for(let r=ROWS-2;r>=0;r--){const flip=Math.random()<.5;for(let k=0;k<COLS;k++){const c=flip?k:COLS-1-k,i=id(c,r);if(g[i]!==LAVA)continue
+   let j=-1;const s=Math.random()<.5?1:-1
+   if(at(c,r+1)===EMPTY)j=id(c,r+1)
+   else for(const x of [s,-s]){if(at(c+x,r)!==EMPTY)continue;if(at(c+x,r+1)===EMPTY){j=id(c+x,r+1);break}if(at(c,r-1)===LAVA){j=id(c+x,r);break}}   // 위에서 눌리면 옆으로 퍼짐
+   if(j>=0){g[i]=EMPTY;g[j]=LAVA;dirty=true;sayOnce('lava','Lava is loose! It burns ore!',2.6)}}}
+ }
+ if(dirty||nozC()!==lastNoz)flow()
+ let moving=false
+ for(let i=ores.length-1;i>=0;i--){const o=ores[i],n=id(o.c,o.r)
+  if(g[n]===LAVA){ores.splice(i,1);lost++;burst(o.x,o.y,'#ff8a2a',24,200);pop(o.x,o.y-16,'BURNED','#ff8a6a');continue}
+  o.t-=dt
+  if(o.t<=0){
+   const d=dist[n]
+   if(d===0){   // 구멍 끝 → 흡입구로
+    if(o.state!=='in'){o.state='in';o.x0=o.x;o.y0=o.y;o.p=0}
+   }else if(d>0){
+    if(o.state!=='suck'){o.state='suck';o.v=0;burst(o.x,o.y,o.gem?K.glow:ORE[o.k].col,10,120);sayOnce('link','The path is open! Up it comes!',2.6)}
+    for(const [x,y] of [[0,-1],[1,0],[-1,0],[0,1]])if(inG(o.c+x,o.r+y)&&dist[id(o.c+x,o.r+y)]===d-1){o.c+=x;o.r+=y;break}
+    o.v=Math.min(1,o.v+.06);o.t=.075-.05*o.v
+   }else{
+    o.state='rest'
+    const free=(c,r)=>at(c,r)===EMPTY&&!ores.some(q=>q!==o&&q.c===c&&q.r===r)
+    if(free(o.c,o.r+1)){o.r++;o.t=.05;o.state='fall'}
+    else for(const x of [1,-1])if(free(o.c+x,o.r)&&free(o.c+x,o.r+1)){o.c+=x;o.r++;o.t=.06;o.state='fall';break}
+   }
+  }
+  if(o.state==='in'){o.p+=dt*4;o.x=o.x0+(ship.nx-o.x0)*o.p;o.y=o.y0+(GY-14-o.y0)*o.p;moving=true
+   if(o.p>=1){ores.splice(i,1);ship.gulp=1;if(o.gem){gems++;pop(ship.nx,GY-60,'+GEM','#fff')}else{haul[o.k]++;pop(ship.nx,GY-60,'+'+ORE[o.k].name,ORE[o.k].col)}burst(ship.nx,GY-8,o.gem?K.glow:ORE[o.k].col,18,200)}
+   continue}
+  if(o.state!=='rest')moving=true
+  const l=Math.min(1,dt*(o.state==='suck'?26:20));o.x+=(px(o.c)-o.x)*l;o.y+=(py(o.r)-o.y)*l;if(o.state!=='rest')o.rot+=dt*5
+ }
+ // 생물: 깨면 빈 길을 따라 가장 가까운 광물로. 없으면 흡입구로 올라와 묾
+ for(let i=bugs.length-1;i>=0;i--){const m=bugs[i]
+  if(g[id(m.c,m.r)]===LAVA){bugs.splice(i,1);burst(m.x,m.y,'#ff8a2a',30,220);pop(m.x,m.y-20,'BURNED','#ff8a6a');continue}
+  if(!m.awake){if(dist[id(m.c,m.r)]>=0)wake(m)}
+  else if((m.t-=dt)<=0){m.t=.17
+   const seen=new Int32Array(g.length).fill(-1),s=id(m.c,m.r),q=[s];seen[s]=s;let goal=-1,hole=-1
+   for(let h=0;h<q.length&&goal<0;h++){const j=q[h],c=j%COLS,r=j/COLS|0
+    if(ores.some(o=>o.state!=='in'&&id(o.c,o.r)===j)){goal=j;break}
+    if(hole<0&&dist[j]===0)hole=j
+    for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]])if(at(c+x,r+y)===EMPTY&&inG(c+x,r+y)){const t=id(c+x,r+y);if(seen[t]<0){seen[t]=j;q.push(t)}}}
+   if(goal<0)goal=hole
+   if(goal>=0){moving=true;let j=goal;while(seen[j]!==s&&j!==s)j=seen[j];const c=j%COLS;if(c!==m.c)m.dir=Math.sign(c-m.c);m.c=c;m.r=j/COLS|0
+    const e=ores.findIndex(o=>o.state!=='in'&&Math.abs(o.c-m.c)+Math.abs(o.r-m.r)<=1)
+    if(e>=0){const o=ores.splice(e,1)[0];lost++;pop(o.x,o.y-20,'EATEN','#ff8ae0');burst(o.x,o.y,'#ff5ad0',20,160);m.t=1.6;say('It ate our ore! Zap it!',2.2)}
+    else if(dist[id(m.c,m.r)]===0&&hole>=0){spend(BITE_E);bugs.splice(i,1);shake=.6;burst(ship.nx,GY-8,'#ff5ad0',40,260);pop(ship.nx,GY-70,'BITE! -'+BITE_E+'⚡','#ff8ae0');say('Ouch! It bit the hose!',2.4)}}
+  }
+  const l=Math.min(1,dt*9);m.x+=(px(m.c)-m.x)*l;m.y+=(py(m.r)-m.y)*l
+ }
+ if(dirty){paint();dirty=false}
+ idle=moving||beam?0:idle+dt
+ if(!ores.length&&idle>.7)finish('All ore is gone from the ground')
+ else if(shots<=0&&idle>2.2)finish('No shots left')
+}
+function finish(why){
+ if(over)return;over=true
+ const n=haul.reduce((s,v)=>s+v,0),got=n+gems,rate=got/total
+ const grade=rate>=.9?'S':rate>=.7?'A':rate>=.45?'B':'C',mul={S:1.3,A:1.1,B:1,C:.8}[grade]
+ const metals=[...pending.metals];let sum=0
+ const add=(k,num,v)=>{const value=Math.round(num*v*mul);sum+=value;metals.push({k,n:num,grade,remaining:1,multiplier:1,value,capture:kindKey})}
+ haul.forEach((v,i)=>v&&add(ORE[i].k,v*CHUNK,ORE[i].v));if(gems)add(K.k,gems,K.gem)
+ localStorage.capturePending=JSON.stringify({energy:pending.energy+Math.round(used),metals})
+ if(rate>=.4)localStorage.mineLevel=(+localStorage.mineLevel||0)+1
+ $('endTitle').textContent=got?(rate>=.7?'GREAT HAUL!':rate>=.4?'GOOD WORK!':'SMALL HAUL'):'EMPTY TANK';$('endTitle').style.color=rate>=.4?'#7dffb0':'#ff8a6a'
+ $('endText').textContent=why+' · Got '+got+' of '+total+' · Lost '+lost
+ $('endReward').textContent=got?'Grade '+grade+' · +'+sum.toLocaleString()+' CR (sell at REFINE)':'Make a path from the ore to the hose!'
+ setTimeout(()=>$('end').hidden=false,1700)   // 배가 떠오르는 모습을 먼저 보여 줌
+}
+$('back').onclick=()=>location.href='bridge.html'
+$('sell').onclick=()=>location.href='salvage-board.html#refinery'
+$('leave').onclick=e=>{e.stopPropagation();if(phase==='play')finish('Take off')}
+
+// ── 입력 ──
+const toCanvas=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+function press(p){Object.assign(aim,p)
+ if(phase==='cut'){if(cutT>.6)endCut();return}
+ if(phase!=='play'||over)return
+ if(p.y<GY-8)ship.goal=p.x;else fire()}
+cv.addEventListener('mousemove',e=>Object.assign(aim,toCanvas(e)))
+cv.addEventListener('mousedown',e=>press(toCanvas(e)))
+addEventListener('contextmenu',e=>e.preventDefault())
+// 터치: 땅을 끌어 조준하고 떼면 발사, 하늘을 누르면 그쪽으로 이동
+cv.addEventListener('touchstart',e=>{e.preventDefault();const p=toCanvas(e.touches[0]);if(phase==='cut'||p.y<GY-8)press(p);else Object.assign(aim,p)},{passive:false})
+cv.addEventListener('touchmove',e=>{e.preventDefault();Object.assign(aim,toCanvas(e.touches[0]))},{passive:false})
+cv.addEventListener('touchend',e=>{if(phase==='play'&&aim.y>=GY-8)fire()})
+function key(down,code){keys[code]=down;if(down&&code==='Space'){if(phase==='cut')endCut();else fire()}}
+addEventListener('keydown',e=>{if(!e.repeat)key(true,e.code);if(e.code==='Space')e.preventDefault()});addEventListener('keyup',e=>key(false,e.code))
+addEventListener('message',e=>{if(e.source===parent&&e.data?.wideKey&&!e.data.repeat)key(e.data.wideKey==='keydown',e.data.code)})
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false})
+
+// ══ 지층 그림(바뀔 때만 다시 그림) ══
+const gc=document.createElement('canvas');gc.width=W;gc.height=H;const G=gc.getContext('2d')
+// 칸을 각진 바위 윤곽으로 바꿈: 모서리마다 둘레 4칸 평균 → 경계선을 이어 다각형(fill)과 테두리(edge)를 만듦
+function shape(type){
+ const fill=new Path2D(),edge=new Path2D(),n=COLS+1,f=new Float32Array(n*(ROWS+1)),is=(c,r)=>c<0||c>=COLS||r>=ROWS?(type===BED?0:g[id(clamp(c,0,COLS-1),clamp(r,0,ROWS-1))]===type?1:0):r<0?(type===EMPTY?1:0):g[id(c,r)]===type?1:0
+ for(let r=0;r<=ROWS;r++)for(let c=0;c<=COLS;c++){const v=(is(c,r)+is(c-1,r)+is(c,r-1)+is(c-1,r-1))/4;f[r*n+c]=v>0&&v<1?v+Math.sin(c*12.9+r*78.2)*.13:v}
+ const T=.4
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+  const v=[f[r*n+c],f[r*n+c+1],f[(r+1)*n+c+1],f[(r+1)*n+c]];if(v.every(a=>a<T))continue
+  const X=GX+c*C,Y=GY+r*C,P=[[X,Y],[X+C,Y],[X+C,Y+C],[X,Y+C]],poly=[],cut=[]
+  for(let k=0;k<4;k++){const m=(k+1)%4,a=v[k],b=v[m];if(a>=T)poly.push(P[k]);if((a>=T)!==(b>=T)){const q=(T-a)/(b-a),z=[P[k][0]+(P[m][0]-P[k][0])*q,P[k][1]+(P[m][1]-P[k][1])*q];poly.push(z);cut.push(z)}}
+  poly.forEach((z,k)=>k?fill.lineTo(z[0],z[1]):fill.moveTo(z[0],z[1]));fill.closePath()
+  for(let k=0;k+1<cut.length;k+=2){edge.moveTo(...cut[k]);edge.lineTo(...cut[k+1])}
+ }
+ return{fill,edge}
+}
+function paint(){
+ G.clearRect(0,0,W,H);G.save();G.beginPath();G.rect(0,GY,W,H-GY);G.clip()
+ const l=G.createLinearGradient(0,GY,0,GY+ROWS*C);l.addColorStop(0,'#1d5560');l.addColorStop(.5,'#123c4c');l.addColorStop(1,'#0a2436')
+ G.fillStyle=l;G.fillRect(0,GY,W,H)
+ if(ready(rockImg)){G.globalAlpha=.4;G.globalCompositeOperation='overlay';G.fillStyle=G.createPattern(rockImg,'repeat');G.fillRect(0,GY,W,H);G.globalAlpha=1;G.globalCompositeOperation='source-over'}
+ // 지층 줄무늬
+ for(let k=0;k<9;k++){G.beginPath();for(let x=0;x<=W;x+=20){const y=GY+26+k*42+Math.sin(x*.006+k*1.3)*13+Math.sin(x*.017+k)*5;x?G.lineTo(x,y):G.moveTo(x,y)}G.strokeStyle=k%3?'#6fefff1c':'#6fefff40';G.lineWidth=k%3?1.5:2.5;G.stroke()}
+ G.lineCap='round'
+ const line=(p,col,w,glow)=>{G.save();G.strokeStyle=col;G.lineWidth=w;if(glow){G.shadowColor=glow;G.shadowBlur=9}G.stroke(p);G.restore()}
+ // 암반: 회색 돌 + 빗금
+ const bed=shape(BED);G.fillStyle='#55626e';G.fill(bed.fill);line(bed.fill,'#55626e',1)
+ G.save();G.clip(bed.fill);if(ready(rockImg)){G.globalAlpha=.6;G.fillStyle=G.createPattern(rockImg,'repeat');G.fillRect(0,GY,W,H);G.globalAlpha=1}
+ G.strokeStyle='#dfeaf233';G.lineWidth=2;G.beginPath();for(let x=-H;x<W;x+=14){G.moveTo(x,H);G.lineTo(x+H,0)}G.stroke();G.restore()
+ line(bed.edge,'#cfdbe5',2.2)
+ // 빈 곳: 어두운 속 + 시안 테두리
+ const hole=shape(EMPTY);G.fillStyle='#030c14';G.fill(hole.fill);line(hole.fill,'#030c14',1);line(hole.edge,'#6fefff',2.2,'#29cff4')
+ const lv=shape(LAVA);G.fillStyle='#ff5a1c';G.fill(lv.fill);line(lv.fill,'#ff5a1c',1);line(lv.edge,'#ffd25e',2.6,'#ff7a1c')
+ G.restore()
+ G.fillStyle='#8ff4ff';for(let c=0;c<COLS;c++)if(at(c,0)!==EMPTY)G.fillRect(GX+c*C,GY-1.5,C,3)
+ G.fillRect(0,GY-1.5,GX,3);G.fillRect(GX+COLS*C,GY-1.5,W,3)
+}
+
+// ══ 그리기 도우미 ══
+function cover(im,zoom=1,ox=0,oy=0,rot=0){   // 화면 꽉 채우기(가운데 기준 확대·이동·기울임)
+ if(!ready(im))return false
+ const s=Math.max(W/im.naturalWidth,H/im.naturalHeight)*zoom
+ ctx.save();ctx.translate(W/2+ox,H/2+oy);ctx.rotate(rot);ctx.drawImage(im,-im.naturalWidth*s/2,-im.naturalHeight*s/2,im.naturalWidth*s,im.naturalHeight*s);ctx.restore();return true
+}
+function drawShip(x,y,w,rot=0,thrust=0,t=0){   // x,y = 배 가운데
+ const h=w*SH/SW
+ ctx.save();ctx.translate(x,y);ctx.rotate(rot)
+ if(thrust>0){ctx.save();ctx.globalCompositeOperation='lighter'
+  for(const f of [-.117,.246]){const L=w*(.35+.08*Math.sin(t*50+f*9))*thrust,gr=ctx.createLinearGradient(0,h*.18,0,h*.18+L);gr.addColorStop(0,'#e9ffff');gr.addColorStop(.3,'#4fd8ffcc');gr.addColorStop(1,'#1a6cff00');ctx.fillStyle=gr;ctx.beginPath();ctx.moveTo(w*(f-.03),h*.18);ctx.lineTo(w*(f+.03),h*.18);ctx.lineTo(w*f,h*.18+L);ctx.fill()}
+  ctx.restore()}
+ const im=ART['mine-ship']
+ if(ready(im))ctx.drawImage(im,-w/2,-h/2,w,h)
+ else{   // 그림이 없을 때
+  ctx.fillStyle='#2c3944';ctx.strokeStyle='#9fc3d1';ctx.lineWidth=2
+  ctx.beginPath();ctx.moveTo(-w*.32,-h*.2);ctx.lineTo(w*.2,-h*.32);ctx.lineTo(w*.46,h*.02);ctx.lineTo(w*.3,h*.22);ctx.lineTo(-w*.26,h*.22);ctx.closePath();ctx.fill();ctx.stroke()
+  ctx.fillStyle='#6ff6ff';ctx.beginPath();ctx.moveTo(w*.18,-h*.22);ctx.lineTo(w*.38,h*.0);ctx.lineTo(w*.18,h*.0);ctx.fill()
+  ctx.lineWidth=w*.07;ctx.strokeStyle='#4a5a66';ctx.beginPath();ctx.moveTo(-w*.28,-h*.05);ctx.quadraticCurveTo(-w*.36,-h*.05,-w*NOZ,h*.42);ctx.stroke()
+  ctx.fillStyle='#6ff6ff';ctx.fillRect(-w*NOZ-w*.07,h*.42,w*.14,h*.07)}
+ ctx.restore()
+}
+function vignette(col='#000000',a='cc'){const v=ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,W*.62);v.addColorStop(0,col+'00');v.addColorStop(1,col+a);ctx.fillStyle=v;ctx.fillRect(0,0,W,H)}
+function speedLines(n,power,col='#dffcff'){ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=col
+ for(let i=0;i<n;i++){const a=rnd(0,Math.PI*2),r=rnd(150,700),L=rnd(80,420)*power;ctx.globalAlpha=rnd(.1,.6)*Math.min(1,power);ctx.lineWidth=rnd(1,4);ctx.beginPath();ctx.moveTo(W/2+Math.cos(a)*r,H/2+Math.sin(a)*r);ctx.lineTo(W/2+Math.cos(a)*(r+L),H/2+Math.sin(a)*(r+L));ctx.stroke()}ctx.restore()}
+const puffs=[]
+function puff(x,y,vx,vy,r,col='190,215,225',a=.35){puffs.push({x,y,vx,vy,r,col,a,life:1})}
+function drawPuffs(dt){for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.life-=dt*.8;if(p.life<=0){puffs.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.97;p.vy*=.97;p.r+=70*dt
+ const q=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);q.addColorStop(0,`rgba(${p.col},${p.a*p.life})`);q.addColorStop(1,`rgba(${p.col},0)`);ctx.fillStyle=q;ctx.fillRect(p.x-p.r,p.y-p.r,p.r*2,p.r*2)}}
+
+// ══ 연출: 짧은 근접 장면을 빠르게 이어 붙임. p = 장면 진행 0~1 ══
+const LAND_Y=H*.83   // 착륙 장면에서 땅 높이
+const SHOTS=[
+ ['cut-lever',1.3,p=>{const k=p>.55?1:0;cover(ART['cut-lever'],1.12+p*.1+k*.06,(1-p)*-50+rnd(-1,1)*k*9,rnd(-1,1)*k*9,(1-p)*.03)}],
+ ['cut-engine',1.6,(p,dt,t)=>{const im=ART['cut-engine'],z=1.3-p*.2,ox=rnd(-1,1)*p*10,oy=rnd(-1,1)*p*10
+   if(cover(im,z,ox,oy)){   // 날개 원판만 오려 점점 빠르게 돌림
+    const s=Math.max(W/im.naturalWidth,H/im.naturalHeight)*z;ctx.save();ctx.translate(W/2+ox+37*s,H/2+oy-32*s);ctx.beginPath();ctx.arc(0,0,362*s,0,7);ctx.clip()
+    for(let i=0;i<4;i++){ctx.globalAlpha=1/(i+1);ctx.save();ctx.rotate(p*p*9-i*p*.09);ctx.drawImage(im,-805*s,-480*s,im.naturalWidth*s,im.naturalHeight*s);ctx.restore()}ctx.restore()}
+   ctx.save();ctx.globalCompositeOperation='lighter';const r=130+p*420+Math.sin(t*40)*20,q=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,r);q.addColorStop(0,`rgba(200,255,255,${p*.8})`);q.addColorStop(.4,`rgba(60,190,255,${p*.35})`);q.addColorStop(1,'rgba(0,80,255,0)');ctx.fillStyle=q;ctx.fillRect(0,0,W,H);ctx.restore();speedLines(Math.floor(p*26),p*.6)}],
+ ['cut-clamp',1.3,p=>{const k=p>.35;cover(ART['cut-clamp'],1.1+p*.08,p*40+(k?rnd(-5,5):0),(k?rnd(-5,5):0));if(k)for(let i=0;i<2;i++){puff(rnd(200,500),rnd(300,600),rnd(200,500),rnd(-200,60),60);puff(rnd(1100,1400),rnd(300,600),rnd(-500,-200),rnd(-200,60),60)}}],
+ ['cut-hangar',2,p=>{const z=1.02+p*p*p*3.2,s=p*p*14;cover(ART['cut-hangar'],z,rnd(-1,1)*s,rnd(-1,1)*s,Math.sin(p*5)*.015);speedLines(Math.floor(10+p*70),.3+p*1.6);if(p>.8){ctx.fillStyle=`rgba(230,252,255,${(p-.8)*5})`;ctx.fillRect(0,0,W,H)}}],
+ ['cut-mothership',2.6,(p,dt,t)=>{cover(ART['cut-mothership'],1.12-p*.06,40-p*80,0);const q=p*p*(1.6-.6*p),gx=1212-p*76,gy=345,x=gx+(560-gx)*q,y=gy+(560-gy)*q,w=46+q*480   // 격납고 문에서 나와 왼쪽 아래(화면 앞)로 다가옴
+   ctx.save();ctx.globalCompositeOperation='lighter';const tr=ctx.createLinearGradient(gx,gy,x,y);tr.addColorStop(0,'#4fd8ff00');tr.addColorStop(1,'#bff6ff88');ctx.fillStyle=tr;ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(x+w*.2,y-w*.12);ctx.lineTo(x+w*.2,y+w*.1);ctx.fill();ctx.restore()
+   ctx.save();ctx.translate(x,y);ctx.scale(-1,1);drawShip(0,0,w,.16,0,t);ctx.restore()}],
+ ['cut-planet',2.2,(p,dt,t)=>{cover(ART['cut-planet'],1.05+p*p*1.6,rnd(-1,1)*p*9,rnd(-1,1)*p*9+p*-60,-.06+p*.1);vignette('#ff6a1c',Math.floor(p*200).toString(16).padStart(2,'0'));speedLines(Math.floor(p*40),p*1.2,'#ffc08a');drawShip(W*.5+Math.sin(t*3)*14,H*(.42+p*.14),330-p*150,.32,0,t)}],
+ ['cut-landing',3.4,(p,dt,t)=>{const down=clamp(p/.62,0,1),q=1-(1-down)**2.4,hit=p>.62,k=hit?Math.max(0,1-(p-.62)*7):0
+   cover(ART['cut-landing'],1.08+p*.05,rnd(-1,1)*k*16,-150+rnd(-1,1)*k*16)
+   const w=430,h=w*SH/SW,y=-150+(LAND_Y-h*.5+150)*q+Math.sin(k*3)*6
+   if(q>.6&&p<.72)for(let i=0;i<3;i++){const s=Math.random()<.5?-1:1;puff(W/2+s*rnd(20,120),LAND_Y,s*rnd(250,700),rnd(-120,-10),50,'150,158,168',.4)}
+   drawShip(W/2,y,w,(1-q)*-.12,p<.66?1.1-q*.4:0,t)}],
+ ['cut-landing',1.7,(p,dt,t)=>{   // 뒤쪽 흡입구를 크게: 땅에 꽂히며 빛
+   const z=1.9,w=430*z,h=w*SH/SW,cx=W/2+w*NOZ,gy=H*.8,d=p<.45?-46*(1-ease(p/.45)):rnd(-3,3)
+   cover(ART['cut-landing'],2.1,120,-H*.52);drawShip(cx,gy-h*.5+d,w,0,0,t)
+   if(p>.42){const q=(p-.42)/.58;ctx.save();ctx.globalCompositeOperation='lighter';const r=ctx.createRadialGradient(W/2,gy,0,W/2,gy,120+q*520);r.addColorStop(0,`rgba(170,250,255,${.8*(1-q*.4)})`);r.addColorStop(1,'rgba(40,200,255,0)');ctx.fillStyle=r;ctx.fillRect(0,0,W,H);ctx.restore()
+    if(p<.6)for(let i=0;i<3;i++){const s=Math.random()<.5?-1:1;puff(W/2+s*70,gy,s*rnd(150,600),rnd(-160,-20),50,'150,158,168',.4)}}}],
+]
+let cutT=0,cutI=0,shotT=0
+function endCut(){if(phase!=='cut')return;phase='scan';puffs.length=0;$('main').classList.remove('cut');reveal=0;say(LV===0?'Radar on! CLICK the ground to blast it. Make a path from the ore to our hose!':LV===1?'Orange is lava. Keep it away from the ore!':'Pink dots are creatures. They sleep. Do not wake them!',6)}
+function cut(dt,t){
+ cutT+=dt;shotT+=dt
+ // 첫 장면 그림이 아직 안 왔으면 잠깐 기다림(최대 4초)
+ if(cutI===0&&!ready(ART['cut-lever'])&&cutT<4){shotT=0;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);return}
+ while(cutI<SHOTS.length&&shotT>=SHOTS[cutI][1]){shotT-=SHOTS[cutI][1];cutI++;puffs.length=0}
+ if(cutI>=SHOTS.length)return endCut()
+ const [name,dur,draw]=SHOTS[cutI]
+ ctx.fillStyle='#04080e';ctx.fillRect(0,0,W,H)
+ if(!ready(ART[name])&&ready(bg))ctx.drawImage(bg,0,0,W,H)
+ draw(shotT/dur,dt,t);drawPuffs(dt);vignette()
+ if(shotT<.09){ctx.fillStyle=`rgba(255,255,255,${.75*(1-shotT/.09)})`;ctx.fillRect(0,0,W,H)}   // 장면 바뀔 때 번쩍
+ ctx.fillStyle='#000';ctx.fillRect(0,0,W,46);ctx.fillRect(0,H-46,W,46)
+}
+
+// ══ 레이더 화면 ══
+function drawOre(o,t){
+ const col=o.gem?K.glow:ORE[o.k].col,S=o.gem?46:38
+ ctx.save();ctx.translate(o.x,o.y);ctx.globalAlpha=.5-.5*((t*.8+o.c*.13)%1);ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,10+22*((t*.8+o.c*.13)%1),0,7);ctx.stroke()
+ ctx.globalAlpha=1;ctx.rotate(o.rot);ctx.shadowColor=col;ctx.shadowBlur=14
+ if(ready(oreImg))ctx.drawImage(oreImg,(o.gem?4:o.k)*128,0,128,128,-S/2,-S/2,S,S);else{ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,0,9,0,7);ctx.fill()}
+ ctx.restore()
+}
+function drawBug(m,t){
+ const S=66,SQ=S*.42;ctx.save();ctx.translate(m.x,m.y-6+(m.awake?Math.sin(t*18)*2:Math.sin(t*2)));ctx.scale(m.dir,1);ctx.shadowColor='#ff5ad0';ctx.shadowBlur=m.awake?22:8
+ if(ready(ART['mine-creature'])){ctx.globalAlpha=m.awake?1:.75;ctx.drawImage(ART['mine-creature'],-S/2,-SQ/2,S,SQ)}
+ else{ctx.fillStyle='#ff5ad0';ctx.beginPath();ctx.ellipse(0,0,16,9,0,0,7);ctx.fill()}
+ ctx.restore()
+ if(!m.awake){ctx.save();ctx.fillStyle='#ff9ae4';ctx.font='bold 15px monospace';ctx.fillText('z'.repeat(1+Math.floor(t*1.5)%3),m.x+14,m.y-22);ctx.restore()}
+}
+function game(dt,t){
+ if(phase==='scan'){reveal=Math.min(1,reveal+dt/1.5);if(dirty){paint();dirty=false}if(reveal>=1){phase='play';flow()}}
+ else if(!over)step(dt)
+ else ship.lift+=dt*(.3+ship.lift)*2.4
+ ctx.clearRect(0,0,W,H);ctx.save();shake=Math.max(0,shake-dt);ctx.translate(rnd(-1,1)*shake*16,rnd(-1,1)*shake*16)
+ // 땅 위 풍경
+ const sky=ART['cut-landing']
+ if(ready(sky)){const iw=sky.naturalWidth,ih=sky.naturalHeight;ctx.drawImage(sky,0,ih*SKY[0],iw,ih*(SKY[1]-SKY[0]),-20,-20,W+40,GY+24)}else if(ready(bg))ctx.drawImage(bg,0,0,W,H)
+ ctx.fillStyle='#02070d55';ctx.fillRect(-20,-20,W+40,GY+20)
+ // 지층(레이더가 위에서 아래로 훑으며 드러남)
+ const ry=GY+(H-GY)*reveal
+ ctx.fillStyle='#02080e';ctx.fillRect(-20,GY,W+40,H)
+ ctx.save();ctx.beginPath();ctx.rect(-20,0,W+40,ry);ctx.clip();ctx.drawImage(gc,0,0)
+ // 용암 일렁임 · 바람길
+ if(phase==='play'){
+  ctx.save();ctx.globalCompositeOperation='lighter'
+  for(let i=0;i<g.length;i++)if(g[i]===LAVA&&(i*7)%5===0){const a=.12+.12*Math.sin(t*4+i);ctx.fillStyle=`rgba(255,190,80,${a})`;ctx.beginPath();ctx.arc(px(i%COLS),py(i/COLS|0),13,0,7);ctx.fill()}
+  // 이어진 굴: 빨려 올라가는 바람 점
+  ctx.fillStyle='#8ff4ff';for(let i=0;i<g.length;i++)if(dist[i]>=0&&(dist[i]+Math.floor(t*26))%9===0){ctx.globalAlpha=.45;ctx.fillRect(px(i%COLS)-1.5,py(i/COLS|0)-1.5,3,3)}
+  ctx.restore()}
+ for(const m of bugs)drawBug(m,t)
+ for(const o of ores)if(o.state!=='in')drawOre(o,t)
+ ctx.restore()
+ // 레이더 훑는 선
+ ctx.save();ctx.globalCompositeOperation='lighter'
+ if(phase==='scan'){const q=ctx.createLinearGradient(0,ry-90,0,ry);q.addColorStop(0,'#29cff400');q.addColorStop(1,'#7ff6ffaa');ctx.fillStyle=q;ctx.fillRect(0,Math.max(GY,ry-90),W,Math.min(90,ry-GY))}
+ else{const x=(t*260)%(W+300)-150,q=ctx.createLinearGradient(x-150,0,x,0);q.addColorStop(0,'#29cff400');q.addColorStop(1,'#6ff6ff22');ctx.fillStyle=q;ctx.fillRect(x-150,GY,150,H)}
+ ctx.restore()
+ // 조준: 점선 + 터질 범위
+ if(phase==='play'&&!over&&!beam&&shots>0&&aim.y>GY-8){const p=trace(),hard=p.t===BED
+  ctx.save();ctx.strokeStyle=hard?'#b9c6d2':'#ffb057';ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=8;ctx.lineWidth=2;ctx.setLineDash([8,8]);ctx.lineDashOffset=-t*40
+  ctx.beginPath();ctx.moveTo(ship.nx,nozY);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash([5,5]);ctx.fillStyle='#ffb05722';ctx.beginPath();ctx.arc(p.x,p.y,BLAST*C,0,7);ctx.fill();ctx.stroke();ctx.restore()}
+ if(beam){const a=1-Math.max(0,(beam.t-.16)/.26);ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=a
+  for(const [w,c] of [[34,'#ff5a1c55'],[16,'#ff9a4acc'],[6,'#fff']]){ctx.strokeStyle=c;ctx.lineWidth=w*(.8+.2*Math.sin(t*90));ctx.lineCap='round';ctx.beginPath();ctx.moveTo(beam.sx,nozY);const q=Math.min(1,beam.t/.1);ctx.lineTo(beam.sx+(beam.x-beam.sx)*q,nozY+(beam.y-nozY)*q);ctx.stroke()}ctx.restore()}
+ for(const o of ores)if(o.state==='in')drawOre(o,t)
+ // 흡입 바람 + 채굴선
+ const sx=ship.nx+SW*NOZ,sy=GY-SH/2+2-ship.lift*160
+ const linked=ores.some(o=>o.state==='suck'||o.state==='in')
+ if(phase==='play'&&!over){ctx.save();ctx.globalCompositeOperation='lighter';const q=ctx.createRadialGradient(ship.nx,GY,0,ship.nx,GY,linked?70:34);q.addColorStop(0,'#8ff4ffbb');q.addColorStop(1,'#29cff400');ctx.fillStyle=q;ctx.fillRect(ship.nx-70,GY-70,140,140);ctx.restore()}
+ if(over&&ship.lift<.5)puff(sx+rnd(-60,60),GY,rnd(-400,400),rnd(-60,0),26,'150,158,168',.35)
+ drawShip(sx+(linked?rnd(-1,1):0),sy+Math.sin(ship.gulp*9)*3,SW,clamp(ship.vx/330,-1,1)*.05,over?1:Math.min(1,Math.abs(ship.vx)/300)*.5,t)
+ drawPuffs(dt)
+ for(let i=rings.length-1;i>=0;i--){const p=rings[i];p.life-=dt;if(p.life<=0){rings.splice(i,1);continue}p.r+=260*dt;ctx.save();ctx.globalAlpha=p.life*2;ctx.strokeStyle='#ffb36a';ctx.lineWidth=5;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.stroke();ctx.restore()}
+ for(let i=bits.length-1;i>=0;i--){const p=bits[i];p.life-=dt;if(p.life<=0){bits.splice(i,1);continue}p.vy+=500*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;ctx.fillStyle=`rgba(80,150,165,${Math.min(1,p.life*2)})`;ctx.fillRect(p.x,p.y,p.s,p.s*.7)}
+ ctx.save();ctx.globalCompositeOperation='lighter';for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=dt;if(p.life<=0){sparks.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.95;p.vy*=.95;ctx.globalAlpha=Math.min(1,p.life*3);ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.s,p.s)}ctx.restore()
+ ctx.save();ctx.font='bold 20px monospace';ctx.textAlign='center';for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.life-=dt;if(p.life<=0){pops.splice(i,1);continue}p.y-=30*dt;ctx.globalAlpha=Math.min(1,p.life*2);ctx.lineWidth=4;ctx.strokeStyle='#000a';ctx.strokeText(p.text,p.x,p.y);ctx.fillStyle=p.col;ctx.fillText(p.text,p.x,p.y)}ctx.restore()
+ ctx.restore()
+ hud()
+}
+const SKY=[.545,.74]   // 착륙 그림에서 땅 위 풍경으로 잘라 쓸 세로 구간
+$('pips').innerHTML='<i></i>'.repeat(shotsMax)
+let hudKey=''
+function hud(){const n=haul.reduce((s,v)=>s+v,0)+gems,k=[shots,Math.round(energy),n,lost].join();if(k===hudKey)return;hudKey=k
+ $('nShot').textContent=shots;[...$('pips').children].forEach((e,i)=>e.classList.toggle('off',i>=shots));$('left').classList.toggle('low',shots<=3)
+ $('nE').textContent=Math.round(energy);$('nOre').textContent=n+' / '+total;$('nLost').textContent=lost}
+let last=performance.now()
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;phase==='cut'?cut(dt,now/1000):game(dt,now/1000)}
+rockImg.onload=()=>dirty=true
+if(Q.has('skip'))endCut()
+requestAnimationFrame(frame)
+window.__mine={get s(){return{phase,shots,shotsMax,total,haul,gems,lost,energy,ores:ores.length,bugs:bugs.length,cutI,over}},seek(i,p){cutI=i;shotT=SHOTS[i][1]*p},ores:()=>ores,build,finish,g}
+</script></html>
