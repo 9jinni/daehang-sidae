@@ -180,6 +180,11 @@ body{background:radial-gradient(ellipse at top,#1d344a,#060d16 78%)}
 #station{position:absolute;inset:-1% -1.6%;height:102%;width:103.2%;z-index:5;pointer-events:none}
 #plant.approach #freighter{opacity:0}
 #waiting,#skipDock{z-index:7}
+/* 입항하는 배 = 1차 채굴선(사용자 디자인). 컨베이어 위에 네 발로 섬. #jets = 분사 불꽃, #dust = 착지 먼지 */
+#plant #freighter,#jets{position:absolute;height:auto;min-width:0;width:104%;aspect-ratio:900/412;top:auto;bottom:17.5%;left:50%;transform:translateX(-50%);transform-origin:50% 100%;z-index:-2;pointer-events:none}
+#plant #freighter{filter:drop-shadow(0 6px 5px #000a)}
+#jets{opacity:0;background:radial-gradient(5% 26% at 48% 78%,#fff,#6fdcff 35%,#1a6cff00),radial-gradient(4.4% 22% at 60% 74%,#fff,#6fdcff 35%,#1a6cff00);mix-blend-mode:screen}
+#dust{position:absolute;left:4%;right:4%;bottom:14%;height:15%;z-index:-1;opacity:0;pointer-events:none;background:radial-gradient(22% 60% at 22% 70%,#b9c6d0cc,#b9c6d000),radial-gradient(22% 60% at 78% 70%,#b9c6d0cc,#b9c6d000),radial-gradient(34% 50% at 50% 80%,#b9c6d099,#b9c6d000)}
 #skipDock{background:#081634;color:#ffde71;border:2px solid #ffde71;right:9%;bottom:8%}
 #waiting{top:7%}
 #rail{top:14%;height:2.5%;background:linear-gradient(#c4edff 0 20%,#476284 20% 50%,#081632 50% 79%,#7899bd 79%);border:2px solid #07132d}
@@ -482,7 +487,7 @@ html body.labOn .qs.qb.on small{color:#ffd36b!important}
 html body.labOn #labNav button{font-size:clamp(8px,2.1dvh,13px)!important;letter-spacing:.02em}
 html body.labOn #labNav button.ico:before{width:1.9em;height:1.9em;position:static;transform:none;opacity:1;z-index:auto}
 </style><main><header><a href="bridge.html" style="color:white;text-decoration:none;padding:7px 3px;white-space:nowrap" title="Bridge">‹</a><div><span id=health></span> <output id=points></output> CR　⏳ <output id=sets></output></div></header>
-<section><div><div id=plant><img alt="" draggable="false" id=hangar src="salvage-hangar.webp"><img alt="" draggable="false" id=freighter src="salvage-freighter.webp"><img alt="" draggable="false" id=station src="salvage-station.webp"><button id="skipDock" hidden>SKIP »</button>
+<section><div><div id=plant><img alt="" draggable="false" id=hangar src="salvage-hangar.webp"><img alt="" draggable="false" id=freighter src="miner1-right.webp"><div id=jets></div><div id=dust></div><img alt="" draggable="false" id=station src="salvage-station.webp"><button id="skipDock" hidden>SKIP »</button>
 <button id=waiting hidden></button><div id=rail></div><div id=bot>
 <img alt="" draggable="false" class=botImg src="salvage-bot.webp"><div id=wire></div><div id=hand><div id=payload></div>
 <img alt="" draggable="false" class=clawImg src="salvage-claw.webp"></div></div>
@@ -603,7 +608,7 @@ function setStatus(msg, colorClass = 'text-slate-200') {
               lastRadio=msg
               if(msg.includes('Boxes full'))transmit(4,'Boxes are full. Let\'s go refine!')
               else if(/ALL CLEAR|DONE!/.test(msg))transmit(3,'Nice! Ore boxed up.')
-              else if(msg.includes('COMING'))transmit(1,'A cargo ship is coming.')
+              else if(msg.includes('COMING'))transmit(1,'Our mining ship is back!')
               else if(msg.includes('DOCKED'))transmit(1,'Docked! Opening the gates.')
               else if(/ FULL \(/.test(msg))transmit(2,'Pick another lane.')
             }
@@ -1374,16 +1379,27 @@ async function dockShip(){
  let animations=[]
  skip.hidden=skipped
  skip.onclick=()=>{skipped=true;animations.forEach(a=>a.finish())}
- setStatus('CARGO SHIP K-07 COMING')
+ setStatus('OUR MINING SHIP IS COMING')
  plant.classList.add('approach')
  await Promise.all([$('#freighter').decode(),$('#hangar').decode(),$('#station').decode()]).catch(()=>{})
  plant.classList.remove('approach')
  if(!skipped){
   const hull=$('#freighter')
   const distance=(hull.offsetWidth+plant.clientWidth)*.5+6
-  const moving=[hull,$('#belts')]
-  plant.classList.add('sidePass')
-  animations=moving.map(el=>el.animate([{translate:-distance+'px 0'},{translate:'0px 0'}],{delay:450,fill:"backwards",duration:3900,easing:'cubic-bezier(.36,.28,.54,1)'}))
+  // 날아와서 멈칫 → 내려앉음(쿵) → 카메라가 다가가며 분류 칸이 올라옴
+  const fly=[
+   {translate:-distance+'px -13%',scale:.74,rotate:'2deg',easing:'cubic-bezier(.2,.6,.35,1)'},
+   {translate:'0px -13%',scale:.74,rotate:'-3deg',offset:.5,easing:'ease-in-out'},
+   {translate:'0px -11%',scale:.74,rotate:'0deg',offset:.6,easing:'ease-in'},
+   {translate:'0px 0%',scale:'.74 .74',rotate:'0deg',offset:.7},
+   {translate:'0px 0%',scale:'.76 .69',offset:.735},
+   {translate:'0px 0%',scale:'.74 .74',offset:.78,easing:'ease-in-out'},
+   {translate:'0px 0%',scale:'1 1',rotate:'0deg'}]
+  const opt={delay:450,fill:'backwards',duration:4300}
+  animations=[hull.animate(fly,opt),
+   $('#jets').animate(fly.map((k,n)=>({...k,opacity:[.7,1,1,0,0,0,0][n]})),opt),
+   $('#dust').animate([{opacity:0,scale:'.5 .6'},{opacity:0,scale:'.5 .6',offset:.68},{opacity:1,scale:'.9 1',offset:.74},{opacity:0,scale:'1.25 1.3',offset:.95},{opacity:0}],opt),
+   $('#belts').animate([{opacity:0,translate:'0 16%'},{opacity:0,translate:'0 16%',offset:.82,easing:'ease-out'},{opacity:1,translate:'0 0'}],opt)]
   const sync=document.timeline.currentTime
   if(sync!=null)animations.forEach(anim=>anim.startTime=sync)
   await Promise.all(animations.map(anim=>anim.finished))

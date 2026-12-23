@@ -48,6 +48,7 @@
   - 광물은 중력으로 떨어지다가, 흡입구 아래 구멍까지 빈칸이 이어지면(`flow`의 `dist`) 빨려 올라옴.
   - 단계 `localStorage.mineLevel`: 0 = 용암·생물 없음, 1 = 용암, 2 이상 = 용암+생물. 결과 저장은 채집과 같은 `capturePending`.
 - **1차 채굴선(1인승)은 사용자가 직접 디자인한 빨간 거미 다리 채굴선. 모양·색·글자를 바꾸거나 다시 그리지 말 것**(남색 컨셉의 예외). 원본 6방향 `art-in/miner1/*.webp` → `cut-miner1.py`로 배경만 오림 → `pack-mining-art.py`가 `docs/miner1-{right,back,front,top,bottom}.webp`로. 뒤쪽 큰 통이 흡입구(`MOUTH`), 구멍은 통 바로 뒤(`ship.nx`). 고정 장치 장면만 Codex로 이 배를 참고해 그림(`make-miner1-art.sh`).
+- 분류 게임(`salvage-board.html`) 입항 장면(`dockShip`)도 화물선 대신 이 채굴선: 왼쪽에서 날아와 네 발로 착지 → 분류 칸이 올라옴. id는 옛 이름 `#freighter` 그대로.
 - 예전 채집 게임 `capture.html`은 파일만 남아 있고 함교에서 연결하지 않음.
 
 ## 채집 미니게임 (2026-12-20, 액션판)
