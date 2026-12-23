@@ -1,10 +1,12 @@
 // 함선 장비 표 (함교·업그레이드 창·채굴·정제가 함께 씀. 언리얼로 옮길 숫자도 여기)
-// 처음 엔진의 속도 1, 선회 1 = "중간". 엔진·무기는 사서 갈아 끼움. 저장: voyage1.gear
+// 엔진은 한 개씩 사서 계속 붙임(섞어도 됨). 처음 2개. 속도·선회는 붙은 엔진들의 평균에 개수 보너스. 값 = price × (지금 개수 - 1)
+// 무기는 사서 갈아 끼움. 저장: voyage1.gear
+const ENGINE_MAX=12
 const ENGINES={
- std:{name:'STANDARD',speed:1,turn:1,fuel:1,price:0,note:'Middle speed, middle turn'},
- racer:{name:'RACER',speed:1.4,turn:.7,fuel:1.2,price:20000,note:'Very fast, slow to turn'},
- agile:{name:'AGILE',speed:.75,turn:1.5,fuel:.85,price:20000,note:'Turns quick, flies slow'},
- master:{name:'MASTER',speed:1.3,turn:1.3,fuel:1,price:70000,note:'Fast and quick'}
+ std:{name:'STANDARD',speed:1,turn:1,fuel:1,price:6000,note:'Middle speed and turn'},
+ racer:{name:'RACER',speed:1.4,turn:.7,fuel:1.2,price:10000,note:'Very fast, slow to turn'},
+ agile:{name:'AGILE',speed:.75,turn:1.5,fuel:.85,price:10000,note:'Turns quick, flies slow'},
+ master:{name:'MASTER',speed:1.3,turn:1.3,fuel:1,price:20000,note:'Fast and quick'}
 }
 // cool = 쏘는 간격(초), heat = 한 발 열(100이면 과열), dmg = 한 발(조각) 피해
 const WEAPONS={
@@ -62,6 +64,12 @@ const BATTERIES={
  turbo:{name:'TURBO',energy:800,output:11,price:25000,note:'Strong output, small tank'},
  fusion:{name:'FUSION',energy:1700,output:11,price:80000,note:'Big tank, strong output'}
 }
+const enginePrice=(g,k)=>ENGINES[k].price*Math.max(1,g.engines.length-1)
+// 엔진 전체 힘: 2개가 보통. 하나 더 붙을 때마다 속도 +4%, 선회 +7%. 덩치는 속도를 절반만큼, 선회는 그대로 깎음
+function engineOf(g){
+ const n=g.engines.length,avg=k=>g.engines.reduce((s,e)=>s+ENGINES[e][k],0)/n,w=shipWeight(g)
+ return{speed:avg('speed')*(1+.04*(n-2))/(1+(w-1)*.5),turn:avg('turn')*(1+.07*(n-2))/w,fuel:avg('fuel')*w}
+}
 // 보호막 물건 + 위에 붙인 보호막 장치. 보호막 물건이 없어도 장치만으로 14초짜리 보호막이 생김
 function shieldOf(g){const s=SHIELDS[g.shield],n=partCount(g,'gen');return{...s,hits:s.hits+n*PARTS.gen.hits,need:s.need+n*PARTS.gen.need,sec:s.sec||(n?14:0)}}
 // 균형: 출력이 보호막이 먹는 양보다 모자라면 그만큼 늦게 참. 남는 출력은 무기를 식힘(남는 출력 5 = 보통, 1마다 ±6%)
@@ -82,14 +90,18 @@ function frameOf(g){
  return{...f,parts}
 }
 function gearOf(v){
- const g=v.gear||{},own=new Set(['std','laser','none','basic',...(g.own||[])])
+ const g=v.gear||{},own=new Set(['laser','none','basic',...(g.own||[])])
  // 단계로 사던 옛 저장(숫자) → 비슷한 물건으로 바꿔 줌
  const old={shield:['none','light','guard','heavy'][g.shield],battery:g.battery>0?'tank':'basic'}
  if(typeof g.shield==='number')own.add(old.shield);if(typeof g.battery==='number')own.add(old.battery)
  const pick=(k,set,base)=>{const id=typeof g[k]==='number'?old[k]:g[k];return own.has(id)&&set[id]?id:base}
  const frame=frameOf(g),count=k=>partCount({frame},k),dock=1+count('hangar'),fleet=['miner',...(g.fleet||[]).slice(1).filter(k=>SMALL[k])].slice(0,dock)
  const cabin=count('cabin'),hired=(g.hired||[]).filter(k=>CREW[k])
- return{engine:own.has(g.engine)&&ENGINES[g.engine]?g.engine:'std',weapon:own.has(g.weapon)&&WEAPONS[g.weapon]?g.weapon:'laser',own:[...own],frame,dock,fleet,cabin,battery:pick('battery',BATTERIES,'basic'),shield:pick('shield',SHIELDS,'none'),hired,crew:(g.crew||[]).filter(k=>hired.includes(k)).slice(0,cabin)}
+ // 엔진 하나만 고르던 옛 저장 → 그 엔진을 층마다 2개씩, 사 두고 안 쓰던 엔진도 하나씩 붙여 줌
+ const main=ENGINES[g.engine]&&(g.own||[]).includes(g.engine)?g.engine:'std'
+ let engines=Array.isArray(g.engines)?g.engines.filter(k=>ENGINES[k]):[...Array(2*frame.decks).fill(main),...['racer','agile','master'].filter(k=>k!==main&&(g.own||[]).includes(k))]
+ engines=engines.slice(0,ENGINE_MAX);if(!engines.length)engines=['std']
+ return{engines,weapon:own.has(g.weapon)&&WEAPONS[g.weapon]?g.weapon:'laser',own:[...own],frame,dock,fleet,cabin,battery:pick('battery',BATTERIES,'basic'),shield:pick('shield',SHIELDS,'none'),hired,crew:(g.crew||[]).filter(k=>hired.includes(k)).slice(0,cabin)}
 }
 const fleetCount=(g,k)=>g.fleet.filter(x=>x===k).length
 const fleetEnergy=g=>g.fleet.reduce((s,k)=>s+SMALL[k].energy,0)

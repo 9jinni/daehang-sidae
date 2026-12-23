@@ -28,7 +28,7 @@ text{fill:#cefbff;font:18px monospace;letter-spacing:2px}
 {const q=new URLSearchParams(location.search),keys=['voyage1','capturePending','mineLevel'];try{
  if(q.has('new')&&!sessionStorage.newGame){const old={};for(const k of keys)if(localStorage[k]!=null)old[k]=localStorage[k];if(old.voyage1&&!localStorage.oldSave)localStorage.oldSave=JSON.stringify(old);keys.forEach(k=>localStorage.removeItem(k));sessionStorage.newGame=1}
  if(q.has('old')&&localStorage.oldSave){keys.forEach(k=>localStorage.removeItem(k));Object.assign(localStorage,JSON.parse(localStorage.oldSave));localStorage.removeItem('oldSave');sessionStorage.removeItem('newGame')}}catch{}}
-</script><script src="ship-data.js"></script><main><canvas id="sky"></canvas><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
+</script><script src="ship-data.js?v=3"></script><main><canvas id="sky"></canvas><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
 <a id="cargo" href="salvage-board.html"><span>MINE</span></a>
 <script>// 채굴선이 싣고 온 광석이 있으면 버튼을 UNLOAD(내리기)로 바꾸고 반짝임
 addEventListener("pageshow",()=>{let n=0;try{n=JSON.parse(localStorage.capturePending||"{}").cargo?.length||0}catch{}
@@ -87,8 +87,8 @@ const KEYS={w:'faster',arrowup:'faster',s:'slower',arrowdown:'slower',a:'left',a
 const held={climb:false,dive:false,left:false,right:false,faster:false,slower:false,fire:false}
 const ship={speed:.06,turn:0,roll:0,pitch:0,hull:100,heat:0,overheat:false,score:0,shake:0,cool:0,down:0}
 // 단 장비(업그레이드 창에서 고름). 엔진 속도·선회 1 = 중간
-const save0=readSave(),gear=gearOf(save0),WEIGHT=shipWeight(gear),ENG={...ENGINES[gear.engine],turn:ENGINES[gear.engine].turn/WEIGHT},GUN=WEAPONS[gear.weapon]
-const MAX_FWD=ENG.speed,FUEL=WEIGHT*ENG.fuel*(hasCrew(save0,'pilot')?.85:1)
+const save0=readSave(),gear=gearOf(save0),ENG=engineOf(gear),GUN=WEAPONS[gear.weapon]
+const MAX_FWD=ENG.speed,FUEL=ENG.fuel*(hasCrew(save0,'pilot')?.85:1)
 const SH=shieldOf(gear),BAL=balance(gear)
 const SCOUTS=fleetCount(gear,'scout'),FIGHTERS=fleetCount(gear,'fighter'),wing=Array.from({length:FIGHTERS},(_,i)=>({p:0,t:.4+i*.3,x:i%2?1250-(i>>1)*75:350+(i>>1)*75,y:455+(i>>1)*28,flash:0}))
 // 위에 붙인 포탑: 가까운 운석을 스스로 쏨. 창밖 위쪽(배 등)에서 광선이 나감

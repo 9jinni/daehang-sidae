@@ -1,8 +1,11 @@
 // 회색 더미 전함 그리기 (업그레이드 창). 긴 프레임에 상자가 붙는 모습. 언리얼에서는 상자만 진짜 모형으로 바꾸면 됨
 // 칸 이름: 옆 = 's:층:마디:면'(면 0 = 보이는 쪽, 1 = 뒤쪽), 위 = 't:마디'(늘 맨 위층). 마디 0 = 머리 바로 뒤
-const SHIP_TONE={hull:['#4a6b7d','#2f4a5a','#223846'],dark:['#2f4654','#1d303c','#15242e'],fire:['#d6fbff','#7ff6ff','#2fc6e6'],gun:['#8a7466','#6b4a38','#4c3326'],
+const SHIP_TONE={hull:['#4a6b7d','#2f4a5a','#223846'],dark:['#2f4654','#1d303c','#15242e'],fire:['#d6fbff','#7ff6ff','#2fc6e6'],f_std:['#d6fbff','#7ff6ff','#2fc6e6'],f_racer:['#ffe2b8','#ffb057','#e07a1f'],f_agile:['#d8ffe0','#7dffb0','#2fbf77'],f_master:['#f3e4ff','#d09bff','#9a5fe0'],
+ gun:['#8a7466','#6b4a38','#4c3326'],
  hangar:['#4f7ea3','#2f5f86','#214661'],cabin:['#a58a55','#86692f','#634c20'],cell:['#4c9484','#2a7060','#1d5246'],turret:['#a8705a','#884c36','#643625'],gen:['#7c7fc0','#5a5da0','#414478'],cooler:['#9fb7c2','#74909d','#546c78']}
-const ENGINE_LOOK={std:{pods:2,l:1,s:1},racer:{pods:3,l:1.5,s:.9},agile:{pods:4,l:.7,s:.75},master:{pods:3,l:1.25,s:1.1}}
+// 엔진 종류별 길이. 개수별 줄 배치(아래 줄부터): 5개면 네 귀퉁이 + 가운데
+const ENGINE_LONG={std:1,racer:1.45,agile:.72,master:1.25}
+const ENGINE_ROWS=[[],[1],[2],[3],[2,2],[2,1,2],[3,3],[2,3,2],[3,2,3],[3,3,3],[3,4,3],[4,3,4],[4,4,4]]
 function drawShip(g,o){
  const {len,decks,parts}=g.frame,L=46,D=34,W=680,H=205,long=len*L,k=.72+len*.05+(decks-1)*.1,flip=o.flip?1:0
  const cx=W/2-(k*8),cy=H/2+22+(decks-1)*13-len*.8
@@ -14,14 +17,16 @@ function drawShip(g,o){
  const face=(x,z,l,h,Y,c)=>poly([P(x,Y,z),P(x+l,Y,z),P(x+l,Y,z+h),P(x,Y,z+h)],c,'stroke="none"')
  const group=(html,cls,slot)=>out+=`<g class="${cls||''}"${slot?` data-slot="${slot}"`:''}>${html}</g>`
  const ghost=(x,y,z,l,w,h)=>{const X=x+l,Y=y+w,Z=z+h;return poly([P(x,Y,z),P(X,Y,z),P(X,Y,Z),P(x,Y,Z)],'#29cff41c')+poly([P(x,y,Z),P(X,y,Z),P(X,Y,Z),P(x,Y,Z)],'#29cff42b')+poly([P(X,y,z),P(X,Y,z),P(X,Y,Z),P(X,y,Z)],'#29cff414')}
- const cls=(slot,has)=>(has?'part':'ghost')+(slot===o.sel?' sel':'')+(slot===o.fresh?(slot[0]==='t'?' drop':' clank'):'')
+ const cls=(slot,has)=>(has?'part':'ghost')+(slot===o.sel?' sel':'')+(has&&has===o.hot?' hot':'')+(slot===o.fresh?(slot[0]==='t'?' drop':' clank'):'')
  // 격납고마다 안에 선 소형선 색(빨간 채굴선, 청록 전투기, 흰 정찰선)
  const bays=Object.keys(parts).filter(s=>parts[s]==='hangar').sort(slotOrder),shipIn=s=>({miner:'#d8412f',fighter:'#7ff6ff',scout:'#f2f7f9'})[g.fleet[1+bays.indexOf(s)]]
- // 뒤 엔진: 층수만큼 위로도 쌓임
- const E=ENGINE_LOOK[g.engine],el=54*k*E.l,ps=22*k*E.s;let eng=''
- for(let d=0;d<decks;d++)for(let i=0;i<E.pods;i++){const y=(i-(E.pods-1)/2)*(ps+8)-ps/2,z=d*D-ps/2
-  eng+=box(-el-10,y+3,z+3,10,ps-6,ps-6,'fire')+box(-el,y,z,el-12,ps,ps,'hull')}
- eng+=box(-14,-30*k,-11*k,14,60*k,22*k+(decks-1)*D,'dark');group(eng,o.fresh==='len'?'back':o.fresh==='engine'?'back':'')
+ // 뒤 엔진: 산 개수만큼. 새로 산 것이 가운데로 가게 가운데에서 먼 자리부터 채움
+ const rows=ENGINE_ROWS[g.engines.length],ps=(g.engines.length>9?20:g.engines.length>4?23:26)*k,gap=ps+4,midZ=(decks-1)*D/2,spots=[]
+ rows.forEach((c,r)=>{for(let i=0;i<c;i++)spots.push({y:(i-(c-1)/2)*gap,z:midZ+(r-(rows.length-1)/2)*gap})})
+ spots.sort((a,b)=>Math.hypot(b.y,b.z-midZ)-Math.hypot(a.y,a.z-midZ)||b.y-a.y)
+ g.engines.map((e,i)=>({e,i,...spots[i]})).sort((a,b)=>a.z-b.z||a.y-b.y).forEach(q=>{const l=50*k*ENGINE_LONG[q.e],y=q.y-ps/2,z=q.z-ps/2,s='e:'+q.i
+  group(box(-l-24,y+3,z+3,10,ps-6,ps-6,'f_'+q.e)+box(-l-14,y,z,l,ps,ps,'hull')+box(-l*.45-14,y-1.5,z-1.5,l*.16,ps+3,ps+3,'dark')+face(-l-9,q.z-2,l*.4,4,y+ps,SHIP_TONE['f_'+q.e][1]),'part'+(s===o.sel?' sel':'')+(s===o.fresh?' push':o.fresh==='len'?' back':''),s)})
+ const wide=Math.max(60*k,Math.max(...rows)*gap),tall=Math.max(22*k+(decks-1)*D,rows.length*gap);group(box(-14,-wide/2,midZ-tall/2,14,wide,tall,'dark'),o.fresh==='len'?'back':'')
  for(let n=len-1;n>=0;n--){const x=(len-1-n)*L
   for(let d=0;d<decks;d++){const z=d*D,A=[1,0].map(near=>({y:near?-40:12,s:`s:${d}:${n}:${near^flip}`})),up=o.fresh==='deck'&&d===decks-1?'drop':o.fresh==='len'&&n===len-1?'back':''
    A.forEach((a,q)=>{const kind=parts[a.s],Y=a.y+28;let h
@@ -41,8 +46,8 @@ function drawShip(g,o){
  const X=long,h=(decks-1)*D*.75
  group(box(X,-32*k,-14*k,28*k,64*k,28*k+h,'hull')+box(X+7*k,-13*k,14*k+h,18*k,26*k,10*k,'dark')+box(X+22*k,-10*k,17*k+h,4*k,20*k,5*k,'fire')
   +box(X+28*k,-23*k,-12*k,26*k,46*k,21*k+h*.5,'hull')
-  +({laser:box(X+54*k,-3*k,-6*k,34*k,6*k,6*k,'fire'),scatter:[-15,-3,9].map(y=>box(X+54*k,y*k,-6*k,16*k,8*k,8*k,'gun')).join(''),missile:[-17,5].map(y=>box(X+48*k,y*k,-9*k,24*k,13*k,13*k,'turret')).join(''),homing:box(X+54*k,-11*k,-9*k,16*k,22*k,14*k,'gen')+box(X+70*k,-5*k,-5*k,5*k,10*k,6*k,'fire')})[g.weapon])
- const shield=shieldOf(g).hits?`<ellipse cx="${W/2}" cy="${H/2}" rx="${long*.5+105*k}" ry="${46+len*4+decks*17}" transform="rotate(9 ${W/2} ${H/2})" fill="none" stroke="#7ff6ff" stroke-width="1.2" stroke-dasharray="14 6" opacity=".45" pointer-events="none"/>`:''
+  +({laser:box(X+54*k,-3*k,-6*k,34*k,6*k,6*k,'fire'),scatter:[-15,-3,9].map(y=>box(X+54*k,y*k,-6*k,16*k,8*k,8*k,'gun')).join(''),missile:[-17,5].map(y=>box(X+48*k,y*k,-9*k,24*k,13*k,13*k,'turret')).join(''),homing:box(X+54*k,-11*k,-9*k,16*k,22*k,14*k,'gen')+box(X+70*k,-5*k,-5*k,5*k,10*k,6*k,'fire')})[g.weapon],'part'+(o.hot==='weapon'?' hot':'')+(o.fresh==='weapon'?' clank':''),'w:0')
+ const shield=shieldOf(g).hits?`<ellipse cx="${W/2}" cy="${H/2}" rx="${long*.5+105*k}" ry="${46+len*4+decks*17}" transform="rotate(9 ${W/2} ${H/2})" fill="none" stroke="#7ff6ff" stroke-width="${o.hot==='shield'?2.5:1.2}" stroke-dasharray="14 6" opacity="${o.hot==='shield'?.9:.45}" pointer-events="none"/>`:''
  // 작은 배는 당겨서, 큰 배는 물러서서 봄(그래도 커지는 것은 보임)
  const zoom=1.4-.31*(len-3)/5-.23*(decks-1)/2,w=W/zoom,h2=H/zoom
  return `<svg class="ship" viewBox="${(W-w)/2} ${(H-h2)/2} ${w} ${h2}">${out}${shield}</svg>`

@@ -92,3 +92,5 @@
 ## 전함 몸 (프레임과 부품)
 - 규칙·숫자 `docs/ship-data.js`의 FRAME, PARTS. 저장 `voyage1.gear.frame = {len,decks,parts:{칸 이름:부품}}`. 그림은 `docs/ship-view.js`(회색 더미), 화면은 `upgrade.html`의 SHIP 칸. 자세한 표는 `함선설계.md`.
 - 선착장 자리(dock)와 선실(cabin) 수는 이제 부품 수에서 계산됨. 직접 저장하지 않음.
+- 엔진은 `gear.engines` 배열(종류 이름, 산 순서). 전체 힘은 `engineOf(g)`. 옛 `gear.engine`은 불러올 때만 바꿔 줌.
+- `ship-data.js`나 `ship-view.js`를 고치면 html의 `?v=숫자`를 모두 하나 올릴 것(안 올리면 브라우저에 남은 옛 파일과 섞여 화면이 빔).
