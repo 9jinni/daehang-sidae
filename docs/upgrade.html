@@ -22,6 +22,8 @@ nav .on{border-color:#7cf4ff;background:#0f4259;box-shadow:0 0 12px #29cff466}
 .card>button:disabled{background:#17394a;color:#86a9b6;cursor:default}.card>button.use{background:#2fc6e6}.card.on>button:disabled{background:#5a3b12;color:#ffd9a3}
 #say{position:absolute;left:166px;right:14px;bottom:10px;height:26px;line-height:26px;color:#ffe0b0}
 .big{font-size:26px;font-weight:800;color:#7ff6ff;text-align:center;margin:4px 0}
+.num{grid-template-columns:48px 1fr 30px}.num em{font-style:normal;font-weight:800;color:#fff;text-align:right}.num i:after{display:none}
+#say b{color:#7ff6ff}#say b.bad{color:#ff8a6a}
 .pips{display:flex;gap:5px;justify-content:center}.pips i{width:26px;height:10px;border:1px solid #58dfff;border-radius:2px}.pips .f{background:#4fe3ff;box-shadow:0 0 7px #29cff4}
 :focus-visible{outline:2px solid #fff}
 </style>
@@ -34,7 +36,9 @@ const ICON={
  agile:'<path d="M50 10a24 24 0 1 1-24 24M26 34l-9-10M26 34l11-8M44 34h12"/>',master:'<path d="M12 34l26-20h22l28 20-28 20H38zM38 14v40M60 14v40M12 34H2"/>',
  laser:'<path d="M6 34h88" stroke="#fff"/><path d="M6 28h88M6 40h88" opacity=".5"/>',scatter:'<path d="M8 34L92 6M8 34l84-14M8 34h84M8 34l84 14M8 34l84 28"/>',
  missile:'<path d="M20 26h42l20 8-20 8H20zM20 26L8 16v36l12-10"/>',homing:'<path d="M8 52C26 8 52 8 62 34"/><circle cx="76" cy="38" r="13"/><path d="M76 18v40M56 38h40"/>',
- engineer:'<path d="M60 12a13 13 0 0 0-14 18L22 52l7 7 24-24a13 13 0 0 0 17-15l-9 8-7-7z"/>',refiner:'<path d="M50 8l22 22-22 30-22-30zM28 30h44"/>',
+ engineer:'<path d="M60 12a13 13 0 0 0-14 18L22 52l7 7 24-24a13 13 0 0 0 17-15l-9 8-7-7z"/>',none:'<circle cx="50" cy="34" r="25" opacity=".4"/><path d="M33 17l34 34"/>',light:'<path d="M50 8l24 9v17c0 14-11 22-24 27-13-5-24-13-24-27V17z"/>',guard:'<path d="M50 8l24 9v17c0 14-11 22-24 27-13-5-24-13-24-27V17zM50 18v32M36 32h28"/>',heavy:'<path d="M50 4l30 10v20c0 17-14 26-30 31-16-5-30-14-30-31V14z"/><path d="M50 15l19 6v14c0 10-9 16-19 20-10-4-19-10-19-20V21z"/>',burst:'<circle cx="50" cy="34" r="14"/><path d="M50 12V3M50 65v-9M28 34h-9M81 34h-9M34 18l-6-6M66 18l6-6M34 50l-6 6M66 50l6 6"/>',
+ basic:'<path d="M30 18h40v36H30zM42 18v-7h16v7M50 26v20M40 36h20"/>',tank:'<path d="M18 12h64v46H18zM18 28h64M18 43h64"/>',turbo:'<path d="M56 4L30 38h18l-6 26 28-36H52z"/>',fusion:'<circle cx="50" cy="34" r="8"/><ellipse cx="50" cy="34" rx="32" ry="12"/><ellipse cx="50" cy="34" rx="32" ry="12" transform="rotate(60 50 34)"/><ellipse cx="50" cy="34" rx="32" ry="12" transform="rotate(120 50 34)"/>',
+ refiner:'<path d="M50 8l22 22-22 30-22-30zM28 30h44"/>',
  miner:'<circle cx="50" cy="36" r="17"/><path d="M50 19V8M33 44l-12 12M67 44l12 12M44 34h1M56 34h1"/>',pilot:'<circle cx="50" cy="34" r="24"/><path d="M50 34v24M50 34l-22-8M50 34l22-8"/>'}
 const svg=k=>'<svg viewBox="0 0 100 68">'+ICON[k]+'</svg>'
 const TABS=[['engine','ENGINE'],['weapon','WEAPON'],['cabin','CABIN'],['battery','BATTERY'],['shield','SHIELD']]
@@ -54,7 +58,7 @@ const cr=n=>n.toLocaleString()+' CR',bar=(t,x)=>`<div class=bar>${t}<i><u style=
 function draw(){
  const v=readSave(),g=gearOf(v),money=v.credits||0
  $('#cr').textContent=cr(money);$('#list').innerHTML=''
- const now={engine:ENGINES[g.engine].name,weapon:WEAPONS[g.weapon].name,cabin:g.crew.length+' / '+g.cabin+' crew',battery:maxPower(v)+' max',shield:g.shield?g.shield+' hits':'NONE'}
+ const now={engine:ENGINES[g.engine].name,weapon:WEAPONS[g.weapon].name,cabin:g.crew.length+' / '+g.cabin+' crew',battery:BATTERIES[g.battery].name,shield:SHIELDS[g.shield].name}
  $('nav').innerHTML='';for(const [k,t] of TABS){const b=document.createElement('button');b.className=k===tab?'on':'';b.innerHTML=t+'<small>'+now[k]+'</small>';b.onclick=()=>{tab=k;msg='';draw()};$('nav').append(b)}
  const gear=(set,slot,body)=>{for(const k in set){const it=set[k],own=g.own.includes(k),on=g[slot]===k
   card({on,html:svg(k)+`<h3>${it.name}</h3>`+body(it)+`<p>${it.note}</p>`,label:on?'IN USE':own?'USE':cr(it.price),use:own&&!on,
@@ -63,13 +67,17 @@ function draw(){
   card({html:`<h3>${k.toUpperCase()}</h3><div class=big>${text}</div><div class=pips>${Array.from({length:L.max},(_,i)=>'<i class="'+(i<n?'f':'')+'"></i>').join('')}</div><p style="text-align:center">${full?'':'Next: '+next}</p><p>${note}</p>`,label:full?'MAX':cr(price),act:!full&&money>=price?()=>change(price,g=>g[k]++,k.toUpperCase()+' is better now!'):null})}
  if(tab==='engine')gear(ENGINES,'engine',e=>bar('SPEED',e.speed)+bar('TURN',e.turn))
  if(tab==='weapon')gear(WEAPONS,'weapon',w=>bar('POWER',{laser:.7,scatter:1.1,missile:1.8,homing:1.3}[Object.keys(WEAPONS).find(k=>WEAPONS[k]===w)])+bar('RATE',{laser:1.8,scatter:1,missile:.5,homing:.7}[Object.keys(WEAPONS).find(k=>WEAPONS[k]===w)]))
- if(tab==='battery')level('battery',maxPower(v)+' ⚡',maxPower(v)+200+' ⚡','The ship can hold more energy.')
- if(tab==='shield')level('shield',g.shield+' HITS',g.shield+1+' hits','Stops rocks. One hit comes back every '+SHIELD_SEC+' seconds. If the hull breaks, the fix takes '+HULL_FIX+' energy!')
+ const num=(t,x,n)=>`<div class="bar num">${t}<i><u style="width:${Math.min(100,x*50)}%"></u></i><em>${n}</em></div>`
+ if(tab==='battery')gear(BATTERIES,'battery',b=>num('ENERGY',b.energy/1000,b.energy)+num('OUTPUT',b.output/6,b.output))
+ if(tab==='shield')gear(SHIELDS,'shield',x=>num('HITS',x.hits/2,x.hits)+num('REFILL',x.sec?14/x.sec:0,x.sec?x.sec+'s':'-')+num('NEEDS',x.need/5,x.need))
  if(tab==='cabin'){level('cabin',g.cabin+' SEATS',g.cabin+1+' seats','One seat, one crew.')
   for(const k in CREW){const c=CREW[k],hired=g.hired.includes(k),on=g.crew.includes(k),room=g.crew.length<g.cabin
    card({on,html:svg(k)+`<h3>${c.name}</h3><p>${c.note}</p>`,label:on?'REST':hired?(room?'ON BOARD':'NO SEAT'):room?cr(CREW_PRICE):'NO SEAT',use:hired,
     act:on?()=>change(0,g=>g.crew=g.crew.filter(x=>x!==k),c.name+' takes a rest.'):!room?null:hired?()=>change(0,g=>g.crew.push(k),c.name+' is back!'):money>=CREW_PRICE?()=>change(CREW_PRICE,g=>{g.hired.push(k);g.crew.push(k)},'Welcome, '+c.name+'!'):null})}}
- $('#say').textContent=msg||{engine:'The yellow line is the middle.',weapon:'Pick one weapon for your ship.',cabin:'Buy a seat, then pick your crew.',battery:'More energy, longer trips.',shield:'Keep the hull safe from rocks.'}[tab]
+ $('#say').textContent=msg||{engine:'The yellow line is the middle.',weapon:'Pick one weapon for your ship.',cabin:'Buy a seat, then pick your crew.',battery:'',shield:''}[tab]
+ // 배터리 출력과 보호막의 균형을 숫자로 보여 줌
+ if(tab==='battery'||tab==='shield'){const b=balance(g),c=Math.round(b.cool*100),low=b.need>b.out
+  $('#say').innerHTML=`BALANCE: output <b>${b.out}</b> - shield <b class="${low?'bad':''}">${b.need}</b> = <b>${b.spare}</b> left · shield refill <b class="${low?'bad':''}">${b.sec?Math.round(b.sec)+'s'+(low?' (SLOW)':''):'-'}</b> · weapon cooling <b class="${c<100?'bad':''}">${c}%</b>`}
 }
 $('#back').onclick=()=>location.href='bridge.html'
 addEventListener('keydown',e=>{if(e.key==='Escape')$('#back').click()})

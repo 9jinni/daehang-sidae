@@ -89,7 +89,8 @@ const ship={speed:.06,turn:0,roll:0,pitch:0,hull:100,heat:0,overheat:false,score
 // 단 장비(업그레이드 창에서 고름). 엔진 속도·선회 1 = 중간
 const save0=readSave(),gear=gearOf(save0),ENG=ENGINES[gear.engine],GUN=WEAPONS[gear.weapon]
 const MAX_FWD=ENG.speed,FUEL=ENG.fuel*(hasCrew(save0,'pilot')?.85:1)
-let shield=gear.shield,shieldT=0,shieldFlash=0
+const SH=SHIELDS[gear.shield],BAL=balance(gear)
+let shield=SH.hits,shieldT=0,shieldFlash=0
 function setKey(e,down){
  const k=KEYS[e.key?.toLowerCase()]
  if(!k||!map.hidden)return
@@ -541,7 +542,7 @@ function fly(now){
   const {sx,sy,R}=rockScreen(a)
   if(a.z<.09){   // 코앞까지 옴: 조준 근처면 충돌
    if(Math.abs(sx-CX)<R*.8&&Math.abs(sy-CY)<R*.8&&!ship.down){
-    if(shield>0){shield--;shieldT=0;shieldFlash=.6;ship.shake=.45;say(shield?'Shield held! '+shield+' left.':'Shield is down! Be careful.',2.6,shield?3:5);Object.assign(a,newRock(ROCK_FAR*(.9+Math.random()*.1)));continue}   // 보호막이 대신 맞음
+    if(shield>0){shield--;shieldT=0;shieldFlash=.6;ship.shake=.45;say(shield?'Shield held! '+shield+' left.':'Shield is down! Be careful.',2.6,shield?3:5);if(SH.burst)for(const o of [...rocks])if(o!==a&&o.z<SH.burst)hurt(o,3);Object.assign(a,newRock(ROCK_FAR*(.9+Math.random()*.1)));continue}   // 보호막이 대신 맞음
     ship.hull=Math.max(0,ship.hull-Math.round(6+a.r*90));ship.shake=Math.min(1.2,.75+a.r*5);ship.speed*=.7   // 큰 운석일수록 세게, 부딪히면 속도도 떨어짐
     $h('dmg').style.opacity=1;setTimeout(()=>$h('dmg').style.opacity=0,350)
     say(pick(lines.crash),3,5)
@@ -559,7 +560,7 @@ function fly(now){
  }
  // 광선 발사: Space 누르는 동안 연사, 쏠수록 과열
  ship.cool=Math.max(0,ship.cool-dt)
- ship.heat=Math.max(0,ship.heat-(ship.overheat?28:38)*dt)
+ ship.heat=Math.max(0,ship.heat-(ship.overheat?28:38)*BAL.cool*dt)
  if(ship.overheat&&ship.heat<25){ship.overheat=false}
  if(held.fire&&!ship.cool&&!ship.overheat){
   ship.cool=GUN.cool;ship.heat+=GUN.heat
@@ -600,10 +601,10 @@ function fly(now){
  }
  ctx.restore()
  ctx.restore()
- if(gear.shield){shieldT+=dt;if(shield<gear.shield&&shieldT>=SHIELD_SEC){shield++;shieldT=0;shieldFlash=.35}
+ if(SH.hits){shieldT=shield<SH.hits?shieldT+dt:0;if(shieldT>=BAL.sec){shield++;shieldT=0;shieldFlash=.35}
   shieldFlash=Math.max(0,shieldFlash-dt)
   if(shieldFlash){ctx.save();ctx.globalCompositeOperation='lighter';const f=shieldFlash/.6,sg=ctx.createRadialGradient(CX,CY+60,260,CX,CY+60,820);sg.addColorStop(0,'#29cff400');sg.addColorStop(.8,'#4fe3ff');sg.addColorStop(1,'#29cff400');ctx.globalAlpha=f*.6;ctx.fillStyle=sg;ctx.fillRect(0,0,1600,740);ctx.restore()}
-  $h('shield').innerHTML='SHIELD '+'<i class=f></i>'.repeat(shield)+'<i></i>'.repeat(gear.shield-shield)}
+  $h('shield').innerHTML='SHIELD '+'<i class=f></i>'.repeat(shield)+'<i></i>'.repeat(SH.hits-shield)}
  // 조준점: 목표가 겹치면 주황으로 바뀜
  const lock=!!aimed
  ctx.save();ctx.strokeStyle=lock?'#ffb057':'#6fefff';ctx.shadowColor=lock?'#ff7a1f':'#29cff4';ctx.shadowBlur=10;ctx.globalAlpha=.85;ctx.lineWidth=2.5

@@ -1109,7 +1109,7 @@ function resume(){
  MAX_BELT_HEIGHT=p.height
  faults=p.faults||(p.fault?[p.fault]:[]);repairsPaid=p.repairsPaid||0;revision=p.revision||0
  miners=Math.max(1,p.miners||1);gear=p.gear
- power=p.ev?p.power||0:Math.max(500,p.power||0)
+ power=p.ev?p.power||0:Math.max(500,p.power||0);power=Math.min(power,powerMax())
  capacity=p.capacity??4
  cargo=Array.isArray(p.cargo)?p.cargo:[]
  ;({bays,metals,credits,belts,storage,score,setsCompleted}=p)

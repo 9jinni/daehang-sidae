@@ -21,14 +21,38 @@ const CREW={
 }
 const CREW_PRICE=8000
 // n번째 값 = base × n
-const LEVELS={cabin:{max:3,base:10000},battery:{max:5,base:5000},shield:{max:3,base:8000}}
-const SHIELD_SEC=15,HULL_FIX=100   // 보호막 한 칸 다시 차는 시간(초), 선체 0일 때 응급 수리에 드는 에너지
+const LEVELS={cabin:{max:3,base:10000}}
+const HULL_FIX=100   // 선체 0일 때 응급 수리에 드는 에너지
+// 보호막: hits = 막는 횟수, sec = 한 칸 다시 차는 시간(초), need = 먹는 출력
+const SHIELDS={
+ none:{name:'NO SHIELD',hits:0,sec:0,need:0,price:0,note:'All output cools the weapon'},
+ light:{name:'LIGHT',hits:1,sec:7,need:3,price:10000,note:'One hit, comes back fast'},
+ guard:{name:'GUARD',hits:2,sec:14,need:6,price:20000,note:'Good for all trips'},
+ heavy:{name:'HEAVY',hits:4,sec:26,need:10,price:40000,note:'Four hits, slow and hungry'},
+ burst:{name:'BURST',hits:2,sec:16,need:8,burst:1.3,price:45000,note:'A hit breaks rocks near us'}
+}
+// 배터리: energy = 최대 에너지, output = 출력(보호막과 무기 냉각이 나눠 씀)
+const BATTERIES={
+ basic:{name:'BASIC',energy:1000,output:5,price:0,note:'Middle energy, low output'},
+ tank:{name:'BIG TANK',energy:2000,output:4,price:20000,note:'Long trips, weak output'},
+ turbo:{name:'TURBO',energy:800,output:11,price:25000,note:'Strong output, small tank'},
+ fusion:{name:'FUSION',energy:1700,output:11,price:80000,note:'Big tank, strong output'}
+}
+// 균형: 출력이 보호막이 먹는 양보다 모자라면 그만큼 늦게 참. 남는 출력은 무기를 식힘(남는 출력 5 = 보통, 1마다 ±6%)
+function balance(g){
+ const s=SHIELDS[g.shield],out=BATTERIES[g.battery].output,spare=Math.max(0,out-s.need)
+ return{out,need:s.need,spare,sec:s.hits?s.sec/Math.min(1,out/s.need):0,cool:1+.06*(spare-5)}
+}
 const readSave=()=>{try{return JSON.parse(localStorage.voyage1||'{}')||{}}catch{return {}}}
 function gearOf(v){
- const g=v.gear||{},lv=k=>Math.max(0,Math.min(LEVELS[k].max,g[k]||0)),own=new Set(['std','laser',...(g.own||[])])
+ const g=v.gear||{},lv=k=>Math.max(0,Math.min(LEVELS[k].max,g[k]||0)),own=new Set(['std','laser','none','basic',...(g.own||[])])
+ // 단계로 사던 옛 저장(숫자) → 비슷한 물건으로 바꿔 줌
+ const old={shield:['none','light','guard','heavy'][g.shield],battery:g.battery>0?'tank':'basic'}
+ if(typeof g.shield==='number')own.add(old.shield);if(typeof g.battery==='number')own.add(old.battery)
+ const pick=(k,set,base)=>{const id=typeof g[k]==='number'?old[k]:g[k];return own.has(id)&&set[id]?id:base}
  const cabin=lv('cabin'),hired=(g.hired||[]).filter(k=>CREW[k])
- return{engine:own.has(g.engine)&&ENGINES[g.engine]?g.engine:'std',weapon:own.has(g.weapon)&&WEAPONS[g.weapon]?g.weapon:'laser',own:[...own],cabin,battery:lv('battery'),shield:lv('shield'),hired,crew:(g.crew||[]).filter(k=>hired.includes(k)).slice(0,cabin)}
+ return{engine:own.has(g.engine)&&ENGINES[g.engine]?g.engine:'std',weapon:own.has(g.weapon)&&WEAPONS[g.weapon]?g.weapon:'laser',own:[...own],cabin,battery:pick('battery',BATTERIES,'basic'),shield:pick('shield',SHIELDS,'none'),hired,crew:(g.crew||[]).filter(k=>hired.includes(k)).slice(0,cabin)}
 }
 const hasCrew=(v,k)=>gearOf(v).crew.includes(k)
-const maxPower=v=>1000+200*gearOf(v).battery
+const maxPower=v=>BATTERIES[gearOf(v).battery].energy
 const powerNow=v=>Math.min(maxPower(v),v.ev?v.power||0:Math.max(500,v.power||0))   // 처음 500
