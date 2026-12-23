@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Ship Repair · 3D</title>
+<title>Ship Repair · 3D</title><script src="lang-words.js?v=1"></script><script src="lang.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--bg:#070d12;--line:#2b4150;--hud:#7fe3c4;--dim:#7d93a3;--brass:#e2b24c;--bad:#ff6b5b;--ok:#6fe39a;--L1:#4aa8f0;--L2:#ff6a2a}
@@ -1080,7 +1080,7 @@ function frame(now){
   const anchors=tags.filter(t=>t.getText()).map(t=>scr(t.getAt().clone().project(camera)))
   for (const t of tags){ const txt = t.getText(); const lead=leaderOf(t)
     if (!txt){ t.el.style.display = 'none'; lead.g.style.display='none'; continue; } const p = t.getPos().clone().project(camera);
-    if (p.z > 1||Math.abs(p.y)>1){ t.el.style.display = 'none'; lead.g.style.display='none'; continue; } t.el.style.display = ''; if(t.el.textContent!==txt){ t.el.textContent=txt;t.w=0 }
+    if (p.z > 1||Math.abs(p.y)>1){ t.el.style.display = 'none'; lead.g.style.display='none'; continue; } t.el.style.display = ''; if(t.txt!==txt){ t.el.textContent=t.txt=txt;t.w=0 }
     const w=t.w||(t.w=t.el.offsetWidth),h=t.el.offsetHeight, a0=scr(p), a=scr(t.getAt().clone().project(camera))
     if(t.el.classList.contains('q')){ t.el.style.left=a0.x+'px';t.el.style.top=a0.y+'px';lead.g.style.display='none';continue }
     // 바깥쪽(화면 가운데에서 먼 쪽) 위로 비스듬히 빼서 놓음. 다른 부품이나 이름표와 겹치면 더 멀리

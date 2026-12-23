@@ -18,7 +18,7 @@ const WEAPONS={
 const CREW={
  engineer:{name:'ENGINEER',note:'Less break: 15% to 10%'},
  refiner:{name:'REFINER',note:'Ore money +10%'},
- miner:{name:'MINER',note:'Bomb robots +2'},
+ miner:{name:'DIGGER',note:'Bomb robots +2'},
  pilot:{name:'PILOT',note:'Fly energy -15%'}
 }
 const CREW_PRICE=8000

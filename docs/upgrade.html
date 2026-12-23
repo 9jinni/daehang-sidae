@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset=utf-8><title>Ship upgrade</title>
+<!doctype html><html lang="ko"><meta charset=utf-8><title>Ship upgrade</title><script src="lang-words.js?v=1"></script><script src="lang.js?v=1"></script>
 <!-- 함선 업그레이드 창: 3D 전함을 돌려 보고, 배의 부분을 누르거나 위 칸 4개로 골라서 산다. 숫자는 ship-data.js, 3D는 ship-view.js -->
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
@@ -15,10 +15,15 @@ nav .on{border-color:#7cf4ff;background:#0f4259;box-shadow:0 0 12px #29cff466}
 #parts i{display:inline-block;width:9px;height:9px;margin-left:6px;border-radius:2px}
 .bat{height:9px;border:1px solid #58dfff;padding:1px;background:#02121e}.bat u{display:block;height:100%;background:#4fe3ff}.bat.low u{background:#ff8a6a}
 .bal{position:relative;height:9px;width:120px;margin-left:auto;border:1px solid #58dfff88;background:#02121e}.bal:before{content:'';position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:#ffd36b}.bal u{position:absolute;top:0;bottom:0;width:8px;margin-left:-4px;background:#7ff6ff}
-#say{position:absolute;left:0;right:0;bottom:5px;text-align:center;color:#ffe0b0;pointer-events:none;text-shadow:0 0 4px #000,0 0 4px #000}#say b{color:#7ff6ff}#say b.bad{color:#ff8a6a}
+#say{position:absolute;left:0;right:0;bottom:5px;text-align:center;color:#ffe0b0;pointer-events:none;text-shadow:0 0 4px #000,0 0 4px #000}#say[hidden]{display:none}#say b{color:#7ff6ff}#say b.bad{color:#ff8a6a}
+#gear{font-size:19px;line-height:1;padding:6px 8px;color:#a4faff}
+#ask{position:absolute;left:50%;bottom:5px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border:1px solid #ffd36b;border-radius:8px;background:#03101bf2;white-space:nowrap}#ask[hidden]{display:none}#ask small{color:#ffd36b;font-size:10.5px}
+#ask button{padding:8px 16px;border-radius:6px;font-weight:800;border:1px solid #7dffb0;background:#12603c;color:#fff}#ask button:disabled{border-color:#ff8a6a;background:#3a1710;color:#ffb09a;cursor:default}#ask .no{border-color:#3f8ba6;background:#07202f}
+.row button.try{border-color:#ffd36b;box-shadow:inset 0 0 0 1px #ffd36b;background:#5a3b12e6}.row .poor em{color:#ff9b80}
 #tip{position:absolute;pointer-events:none;padding:5px 9px;border:1px solid #7cf4ff;border-radius:6px;background:#03101bf0;font-size:11px;white-space:nowrap;z-index:3}#tip b{display:block;font-size:12px}#tip[hidden]{display:none}
 .row{position:absolute;left:10px;right:10px;top:296px;height:88px;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding-bottom:3px;scrollbar-width:thin;scrollbar-color:#58dfff #07202f;cursor:grab}.row.drag{cursor:grabbing}.row.drag button{pointer-events:none}
 .row h4{flex:none;margin:0;writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;font-size:11px;letter-spacing:.1em;color:#8fdcec;border-right:2px solid #3f8ba6;padding-right:3px}
+html:not([lang=en]) .row h4{transform:none;border-right:0;border-left:2px solid #3f8ba6;padding:0 0 0 3px}
 .row button{flex:1 0 206px;max-width:300px;display:grid;grid-template-columns:auto 1fr;align-content:center;gap:0 8px;border:1px solid #ffb057;border-radius:7px;background:#3b2710e6;padding:3px 8px;text-align:left;font-size:10.5px;line-height:1.28;min-width:0}
 .row button>span{min-width:0}.row b{display:block;font-size:12px;letter-spacing:.03em}.row em{font-style:normal;font-weight:800;color:#ffd36b;display:block;font-size:11.5px;margin-top:1px}.row i{white-space:nowrap;font-style:normal;color:#7ff6ff;display:block}
 .row svg,.row img{width:40px;height:40px;align-self:center;object-fit:contain;fill:none;stroke:#7ff6ff;stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
@@ -26,9 +31,9 @@ nav .on{border-color:#7cf4ff;background:#0f4259;box-shadow:0 0 12px #29cff466}
 .row button:disabled{cursor:inherit}.row button:disabled:not(.on){border-color:#2e5668;background:#0a1c28e6;color:#7d9ca8}.row button:disabled:not(.on) em{color:#8ea6ae}
 :focus-visible{outline:2px solid #fff}
 </style>
-<header><button id=back>‹ BRIDGE</button><nav></nav><span id=cr></span></header>
-<div id=view><canvas id=ship aria-label="3D ship. Drag to turn it."></canvas><div class=stats></div><div id=parts></div><div id=say></div><div id=tip hidden></div></div><div class=row></div>
-<script src="ship-data.js?v=7"></script><script src="ship-view.js?v=7"></script>
+<header><button id=back>‹ BRIDGE</button><nav></nav><span id=cr></span><button id=gear data-options aria-label="OPTIONS" title="OPTIONS">⚙</button></header>
+<div id=view><canvas id=ship aria-label="3D ship. Drag to turn it."></canvas><div class=stats></div><div id=parts></div><div id=say></div><div id=ask hidden></div><div id=tip hidden></div></div><div class=row></div>
+<script src="ship-data.js?v=8"></script><script src="ship-view.js?v=8"></script>
 <script>
 const $=s=>document.querySelector(s)
 const ICON={
@@ -51,13 +56,19 @@ function change(cost,fn,done){
  const v=readSave();if((v.credits||0)<cost||!v.belts&&cost)return
  const g=gearOf(v);fn(g);v.gear=g;if(cost)v.credits-=cost
  if(v.belts){v.revision=(v.revision||0)+1;localStorage.voyage1=JSON.stringify(v)}
- msg=done;draw();fresh=''
+ msg=done;draw()
 }
+// 끼워 보기: 돈이 없어도 카드를 누르면 배에 붙여 보여 줌. 확인 단추를 눌러야 진짜로 사거나 팔림. 저장에는 확인 전까지 안 씀
+let trying=null
+const tried=(g,fn)=>{const c=JSON.parse(JSON.stringify(g));fn(c);return gearOf({gear:c})}
+function stop(){trying=null;draw()}
+function buy(){const t=trying;if(!t)return;trying=null;if(sel&&/^[st]:/.test(sel))moved=true;else sel=null;change(t.price,t.fn,t.done)}
+let moved=false
 const cr=n=>n.toLocaleString()+' CR',pct=n=>Math.round(n*100),scroll={}
 const PART_TAB={hangar:'team',cabin:'team',cell:'power'},SHIP_NAME={miner:'MINER',fighter:'FIGHTER',scout:'SCOUT'}
 // 배에서 가리킨 것의 이름과 하는 일
 function about(s){
- const g=gearOf(readSave()),k=g.frame.parts[s]
+ const g=shown||gearOf(readSave()),k=g.frame.parts[s]
  if(s[0]==='e'){const E=ENGINES[g.engines[+s.slice(2)]];return[E.name+' ENGINE',E.note]}
  if(s==='w:0')return['WEAPON: '+WEAPONS[g.weapon].name,WEAPONS[g.weapon].note]
  if(s==='h:0')return['SHIELD MACHINE · LEVEL '+g.shieldLv,shieldOf(g).hits?SHIELDS[g.shield].name+' · '+shieldOf(g).hits+' hits':'Off. Buy a shield']
@@ -65,68 +76,78 @@ function about(s){
  if(k==='hangar'){const b=Object.keys(g.frame.parts).filter(x=>g.frame.parts[x]==='hangar').sort(slotOrder),v=g.fleet[1+b.indexOf(s)];return['HANGAR',v?SHIP_NAME[v]+' is inside':'No ship inside']}
  return[PARTS[k].name,PARTS[k].note]
 }
+let shown=null
 const view=shipScene($('#ship'),{
  hover(s,e){view.point(s);const t=$('#tip');t.hidden=!s;if(!s)return;const [a,b]=about(s),q=$('#view').getBoundingClientRect();t.innerHTML=`<b>${a}</b>${b}`
   t.style.left=Math.max(4,Math.min(q.width-t.offsetWidth-4,e.clientX-q.left+14))+'px';t.style.top=Math.max(4,Math.min(q.height-t.offsetHeight-4,e.clientY-q.top-t.offsetHeight-8))+'px'},
- pick(s){const k=gearOf(readSave()).frame.parts[s];tab={e:'power',w:'fight',h:'fight'}[s[0]]||PART_TAB[k]||'ship';jump={e:'ENGINE',w:'WEAPON',h:'SHIELD'}[s[0]]||'';if(!jump)scroll[tab]=0;sel=s;msg='';draw()}
+ pick(s){const k=gearOf(readSave()).frame.parts[s];tab={e:'power',w:'fight',h:'fight'}[s[0]]||PART_TAB[k]||'ship';jump={e:'ENGINE',w:'WEAPON',h:'SHIELD'}[s[0]]||'';if(!jump)scroll[tab]=0;sel=s;msg='';trying=null;moved=false;draw()}
 })
 function draw(){
- const v=readSave(),g=gearOf(v),money=v.credits||0,parts=g.frame.parts,slots=frameSlots(g.frame)
+ const v=readSave(),g=gearOf(v),money=v.credits||0,parts=g.frame.parts,slots=frameSlots(g.frame),G=shown=trying?tried(g,trying.fn):g
  $('#cr').textContent=cr(money);$('#tip').hidden=true
- $('nav').innerHTML='';for(const [k,t] of TABS){const b=document.createElement('button');b.className=k===tab?'on':'';b.textContent=t;b.onclick=()=>{tab=k;msg='';sel=null;draw()};$('nav').append(b)}
+ $('nav').innerHTML='';for(const [k,t] of TABS){const b=document.createElement('button');b.className=k===tab?'on':'';b.textContent=t;b.onclick=()=>{tab=k;msg='';sel=null;trying=null;draw()};$('nav').append(b)}
  if(sel&&sel[0]==='e'&&!g.engines[+sel.slice(2)]||sel&&/^[st]:/.test(sel)&&!slots.includes(sel))sel=null
- if(tab==='ship'&&(!sel||!/^[st]:/.test(sel)||fresh===sel))sel=slots.find(s=>!parts[s]&&s[0]===(sel||'s')[0])||slots.find(s=>!parts[s])||slots[0]
- if(view)view.set(g,sel,fresh)
+ if(tab==='ship'&&(!sel||!/^[st]:/.test(sel)||moved))sel=slots.find(s=>!parts[s]&&s[0]===(sel||'s')[0])||slots.find(s=>!parts[s])||slots[0]
+ moved=false;if(view)view.set(G,sel,fresh);fresh=''
  const row=$('.row');row.innerHTML=''
- const add=o=>{const b=document.createElement('button');b.className=o.c||'';b.innerHTML=(o.art||'<u></u>')+`<span><b>${o.t}</b>${o.n||''}${o.s?`<i>${o.s}</i>`:''}<em>${o.p}</em></span>`;b.disabled=!o.act;b.onclick=o.act||null;if(o.test){b.onpointerenter=b.onfocus=()=>stats(v,g,o.test);b.onpointerleave=b.onblur=()=>stats(v,g)}row.append(b)}
+ // 카드: act = 공짜로 바로 하기. fn = 끼워 볼 바꿈(price 값, 빼는 것은 음수 = 돌려받는 돈), done = 산 뒤 알림, fresh = 날아와 붙는 자리
+ const add=o=>{const b=document.createElement('button'),on=trying&&trying.id===tab+o.t,poor=o.fn&&o.price>money
+  b.className=(o.c||'')+(on?' try':'')+(poor?' poor':'');b.innerHTML=(o.art||'<u></u>')+`<span><b>${o.t}</b>${o.n||''}${o.s?`<i>${o.s}</i>`:''}<em>${on?'TRYING':o.p}</em></span>`;b.disabled=!o.act&&!o.fn
+  b.onclick=o.act||(o.fn?()=>{if(on)return stop();trying={id:tab+o.t,name:o.t,price:o.price,fn:o.fn,done:o.done};msg='';fresh=o.fresh||'';draw()}:null)
+  if(o.fn||o.test){b.onpointerenter=b.onfocus=()=>stats(v,g,o.fn||o.test);b.onpointerleave=b.onblur=()=>stats(v,g,trying?.fn)}row.append(b)}
  const title=t=>{const h=document.createElement('h4');h.textContent=t;row.append(h)}
- // 떼기·팔기는 두 번 눌러야 됨
- const twice=fn=>{let sure=false;return e=>{if(sure)return fn();sure=true;e.currentTarget.querySelector('em').textContent='SURE?'}}
- const swap=(set,slot,stat)=>{for(const k in set){const it=set[k],own=g.own.includes(k),on=g[slot]===k,go=()=>{fresh=slot}
-  add({test:g=>{g.own.push(k);g[slot]=k},t:it.name,n:it.note,s:stat(it,k),art:svg(k),p:on?'IN USE':own?'USE':cr(it.price),c:on?'on':own?'use':'',act:on?null:own?()=>{go();change(0,g=>g[slot]=k,it.name+' is on the ship.')}:money>=it.price?()=>{go();change(it.price,g=>{g.own.push(k);g[slot]=k},it.name+' bought and ready!')}:null})}}
+ const swap=(set,slot,stat)=>{for(const k in set){const it=set[k],own=g.own.includes(k),on=g[slot]===k,o={t:it.name,n:it.note,s:stat(it,k),art:svg(k),p:on?'IN USE':own?'USE':cr(it.price),c:on?'on':own?'use':''}
+  if(own&&!on)o.act=()=>{trying=null;fresh=slot;change(0,g=>g[slot]=k,it.name+' is on the ship.')},o.test=g=>g[slot]=k
+  if(!own)Object.assign(o,{price:it.price,fresh:slot,fn:g=>{g.own.push(k);g[slot]=k},done:it.name+' bought and ready!'})
+  add(o)}}
  // 고른 부품 떼기
  const k0=parts[sel]
- if(k0){const P=PARTS[k0],busy=k0==='hangar'&&g.fleet.length>=g.dock,s=sel
-  add({test:busy?null:g=>{delete g.frame.parts[s]},t:'TAKE OFF '+P.name,n:busy?'Sell a small ship first':P.note,c:'use',p:busy?'IN USE':'+'+cr(partBack(g,k0)),act:busy?null:twice(()=>change(-partBack(g,k0),g=>{delete g.frame.parts[s]},P.name+' is off.'))})}
- // 부품을 사서 고른 칸(없으면 첫 빈칸)에 붙임
+ if(k0){const P=PARTS[k0],busy=k0==='hangar'&&g.fleet.length>=g.dock,s=sel,back=partBack(g,k0)
+  add({t:'TAKE OFF '+P.name,n:busy?'Sell a small ship first':P.note,c:'use',p:busy?'IN USE':'+'+cr(back),price:-back,fn:busy?null:g=>{delete g.frame.parts[s]},done:P.name+' is off.'})}
+ // 부품을 고른 칸(없으면 첫 빈칸)에 붙임
  const part=(k,t,n)=>{const P=PARTS[k],c=partCount(g,k),price=partPrice(g,k),full=c>=P.max,s=sel&&!parts[sel]&&sel[0]===P.at?sel:slots.find(x=>!parts[x]&&x[0]===P.at)
-  if(!full)add({test:s?g=>g.frame.parts[s]=k:null,t:t||P.name+(c?' ×'+c:''),n:s?n||P.note:'No room. Make the ship LONGER',p:cr(price),c:t?'grow':'',act:s&&money>=price?()=>{fresh=s;change(price,g=>g.frame.parts[s]=k,P.name+' is on the ship!')}:null})}
+  if(!full)add({t:t||P.name+(c?' ×'+c:''),n:s?n||P.note:'No room. Make the ship LONGER',p:cr(price),c:t?'grow':'',price,fresh:s,fn:s?g=>g.frame.parts[s]=k:null,done:P.name+' is on the ship!'})}
  if(tab==='ship'){
   if(!k0)for(const k in PARTS)if(PARTS[k].at===sel[0])part(k)
-  const grow=(k,t,n,done)=>{const F=FRAME[k],c=g.frame[k],price=F.base*(c-F.start+1);if(c<F.max)add({test:g=>g.frame[k]++,t,n,p:cr(price),c:'grow',act:money>=price?()=>{fresh=k==='len'?'len':'deck';sel=null;change(price,g=>g.frame[k]++,done)}:null})}
+  const grow=(k,t,n,done)=>{const F=FRAME[k],c=g.frame[k],price=F.base*(c-F.start+1);if(c<F.max)add({t,n,p:cr(price),c:'grow',price,fresh:k==='len'?'len':'deck',fn:g=>g.frame[k]++,done})}
   grow('len','LONGER','+1 part of frame','The ship is longer now!');grow('decks','HIGHER','+1 frame on top','A new frame is on top!')
  }
  if(tab==='power'){
   title('ENGINE')
   if(sel&&sel[0]==='e'){const i=+sel.slice(2),E=ENGINES[g.engines[i]],last=g.engines.length<2
-   add({test:last?null:g=>g.engines.splice(i,1),t:'TAKE OFF',n:E.name+' engine',c:'use',p:last?'LAST ENGINE':'+'+cr(E.price*SELL_RATE),art:svg(g.engines[i]),act:last?null:twice(()=>{sel=null;change(-E.price*SELL_RATE,g=>g.engines.splice(i,1),E.name+' engine is off.')})})}
+   add({t:'TAKE OFF',n:E.name+' engine',c:'use',p:last?'LAST ENGINE':'+'+cr(E.price*SELL_RATE),art:svg(g.engines[i]),price:-E.price*SELL_RATE,fn:last?null:g=>g.engines.splice(i,1),done:E.name+' engine is off.'})}
   const full=g.engines.length>=ENGINE_MAX
   for(const k in ENGINES){const E=ENGINES[k],n=g.engines.filter(x=>x===k).length,price=enginePrice(g,k)
-   add({test:full?null:g=>g.engines.push(k),t:E.name+(n?' ×'+n:''),n:E.note,s:`SPEED ${pct(E.speed)} · TURN ${pct(E.turn)}`,art:svg(k),p:full?'MAX 12':'+1 · '+cr(price),act:!full&&money>=price?()=>{fresh='e:'+g.engines.length;sel=null;change(price,g=>g.engines.push(k),E.name+' engine added!')}:null})}
+   add({price,fresh:'e:'+g.engines.length,fn:full?null:g=>g.engines.push(k),done:E.name+' engine added!',t:E.name+(n?' ×'+n:''),n:E.note,s:`SPEED ${pct(E.speed)} · TURN ${pct(E.turn)}`,art:svg(k),p:full?'MAX 12':'+1 · '+cr(price)})}
   title('BATTERY');part('cell','POWER CELL','+200 max energy');swap(BATTERIES,'battery',b=>`ENERGY ${b.energy} · OUTPUT ${b.output}`)
  }
  if(tab==='fight'){
   title('WEAPON');swap(WEAPONS,'weapon',(w,k)=>`POWER ${{laser:1,scatter:2,missile:5,homing:3}[k]} · RATE ${{laser:5,scatter:3,missile:1,homing:3}[k]}`)
   title('SHIELD');const lv=g.shieldLv,U=SHIELD_UP,price=U.base*(lv+1),off=!shieldOf(g).hits
-  if(lv<U.max)add({t:'SHIELD MACHINE',n:off?'Pick a shield first':shieldBonus(lv+1)>shieldBonus(lv)?'+1 hit, fills faster':'Fills 8% faster',s:'LEVEL '+lv+' / '+U.max,p:'LEVEL UP · '+cr(price),c:'grow',act:!off&&money>=price?()=>{fresh='shield';change(price,g=>g.shieldLv++,'Shield machine is level '+(lv+1)+'!')}:null})
+  if(lv<U.max)add({t:'SHIELD MACHINE',n:off?'Pick a shield first':shieldBonus(lv+1)>shieldBonus(lv)?'+1 hit, fills faster':'Fills 8% faster',s:'LEVEL '+lv+' / '+U.max,p:'LEVEL UP · '+cr(price),c:'grow',price,fresh:'shield',fn:off?null:g=>g.shieldLv++,done:'Shield machine is level '+(lv+1)+'!'})
   swap(SHIELDS,'shield',x=>x.hits?`HITS ${x.hits} · ${x.sec}s · NEEDS ${x.need}`:'')
  }
  if(tab==='team'){
   title('SHIPS');part('hangar','+1 PLACE','HANGAR for one small ship');const free=g.dock-g.fleet.length
   for(const k in SMALL){const s=SMALL[k],n=g.fleet.filter(x=>x===k).length,price=smallPrice(g,k)
-   add({t:s.name+(n?' ×'+n:''),n:s.note,s:s.sortie?'Launch energy '+s.sortie:'Trip energy '+s.energy,art:shipArt(k),p:free?cr(price):'NO PLACE',act:free&&money>=price?()=>change(price,g=>g.fleet.push(k),s.name+' is in the hangar!'):null})
-   if(smallHave(g,k))add({t:'SELL '+s.name,n:'One ship leaves',c:'use grow',p:'+'+cr(smallBack(g,k)),act:twice(()=>change(-smallBack(g,k),g=>g.fleet.splice(g.fleet.lastIndexOf(k),1),s.name+' sold.'))})}
+   add({t:s.name+(n?' ×'+n:''),n:s.note,s:s.sortie?'Launch energy '+s.sortie:'Trip energy '+s.energy,art:shipArt(k),p:free?cr(price):'NO PLACE',price,fn:free?g=>g.fleet.push(k):null,done:s.name+' is in the hangar!'})
+   if(smallHave(g,k))add({t:'SELL '+s.name,n:'One ship leaves',c:'use grow',p:'+'+cr(smallBack(g,k)),price:-smallBack(g,k),fn:g=>g.fleet.splice(g.fleet.lastIndexOf(k),1),done:s.name+' sold.'})}
   title('CREW');part('cabin','+1 SEAT','CABIN for one crew')
   for(const k in CREW){const c=CREW[k],hired=g.hired.includes(k),on=g.crew.includes(k),room=g.crew.length<g.cabin
    add({t:c.name,n:c.note,art:svg(k),c:on?'on':hired?'use':'',p:on?'ON BOARD · REST?':!room?'NO SEAT':hired?'COME ON BOARD':cr(CREW_PRICE),
-    act:on?()=>change(0,g=>g.crew=g.crew.filter(x=>x!==k),c.name+' takes a rest.'):!room?null:hired?()=>change(0,g=>g.crew.push(k),c.name+' is back!'):money>=CREW_PRICE?()=>change(CREW_PRICE,g=>{g.hired.push(k);g.crew.push(k)},'Welcome, '+c.name+'!'):null})}
+    act:on?()=>{trying=null;change(0,g=>g.crew=g.crew.filter(x=>x!==k),c.name+' takes a rest.')}:room&&hired?()=>{trying=null;change(0,g=>g.crew.push(k),c.name+' is back!')}:null,
+    price:CREW_PRICE,fn:on||hired||!room?null:g=>{g.hired.push(k);g.crew.push(k)},done:'Welcome, '+c.name+'!'})}
  }
  if(jump){const h=[...row.querySelectorAll('h4')].find(h=>h.textContent===jump);if(h)scroll[tab]=h.offsetLeft;jump=''}
- slide(row);stats(v,g);list(g)
+ slide(row);stats(v,g,trying?.fn);list(G)
+ // 확인 단추
+ const ask=$('#ask'),t=trying;ask.hidden=!t;$('#say').hidden=!!t
+ if(t){const short=t.price-money;ask.innerHTML=`<small>TRYING</small><b>${t.name}</b><button class=yes ${short>0?'disabled':''}>${short>0?'NEED '+cr(short)+' MORE':t.price<0?'SELL · +'+cr(-t.price):'BUY · '+cr(t.price)}</button><button class=no>CANCEL</button>`
+  ask.querySelector('.yes').onclick=buy;ask.querySelector('.no').onclick=stop}
  if(msg)$('#say').textContent=msg
- else if(tab==='fight'){const b=balance(g),c=pct(b.cool),low=b.need>b.out
-  $('#say').innerHTML=`Output <b>${b.out}</b> - shield <b class="${low?'bad':''}">${b.need}</b> = <b>${b.spare}</b> left · shield <b>${shieldOf(g).hits} hits</b>, refill <b class="${low?'bad':''}">${b.sec?Math.round(b.sec)+'s'+(low?' (SLOW)':''):'-'}</b> · weapon cooling <b class="${c<100?'bad':''}">${c}%</b>`}
- else $('#say').textContent={ship:'Drag to turn the ship. Click a place to put a part.',power:'More engines are faster, but they eat more energy.',team:'Each mining trip uses '+(shipBase(g)+fleetEnergy(g))+' energy.'}[tab]
+ else if(tab==='fight'){const b=balance(G),c=pct(b.cool),low=b.need>b.out
+  $('#say').innerHTML=`Output <b>${b.out}</b> - shield <b class="${low?'bad':''}">${b.need}</b> = <b>${b.spare}</b> spare · shield <b>${shieldOf(G).hits} hits</b>, refill <b class="${low?'bad':''}">${b.sec?Math.round(b.sec)+'s'+(low?' (SLOW)':''):'-'}</b> · weapon cooling <b class="${c<100?'bad':''}">${c}%</b>`}
+ else $('#say').textContent={ship:'Drag to turn the ship. Click a place to try a part.',power:'More engines are faster, but they eat more energy.',team:'Each mining trip uses '+(shipBase(g)+fleetEnergy(g))+' energy.'}[tab]
 }
 // 오른쪽 위: 무엇이 몇 개 붙었나, 좌우 균형(보기용. 비행에는 영향 없음)
 function list(g){
@@ -152,6 +173,6 @@ function slide(row){
   addEventListener('pointermove',move);addEventListener('pointerup',up,{once:true})}
 }
 $('#back').onclick=()=>location.href='bridge.html'
-addEventListener('keydown',e=>{if(e.key==='Escape')$('#back').click()})
+addEventListener('keydown',e=>{if(e.key==='Escape')trying?stop():$('#back').click()})
 addEventListener('pageshow',draw);draw();if(view)view.kick()
 </script></html>

@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset=utf-8><title>Bridge</title>
+<!doctype html><html lang="ko"><meta charset=utf-8><title>Bridge</title><script src="lang-words.js?v=1"></script><script src="lang.js?v=1"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#02070d;color:#cefbff;font:1.65cqw monospace;overflow:hidden}
 /* 조종석 그림(cockpit-frame.png, 19.5:9)이 틀 전체를 채움. 앞 유리는 투명이라 뒤 canvas의 우주가 보임 */
@@ -10,6 +10,8 @@ main{cursor:none}   /* 마우스 = 조준점 */
 a,button{position:absolute;cursor:pointer;color:#a4faff;text-decoration:none;background:none;border:none;font:bold 1.5cqw monospace;letter-spacing:.09em;display:grid;place-items:end center;padding:0}
 a:hover,button:hover,:focus-visible{filter:brightness(1.5);outline:1px solid #7cffff99;border-radius:12px}
 span{background:#021524e8;border-bottom:2px solid currentColor;padding:.22em .75em;text-shadow:0 0 8px;box-shadow:0 0 14px #29cff43d}
+html:not([lang=en]) :is(a,button) span{white-space:nowrap;letter-spacing:.02em}html:not([lang=en]) .hud small{font-size:1.15cqw}
+#gear{left:1.6%;top:2.6%;width:auto;height:auto;padding:.3cqw .6cqw;font-size:2.4cqw;line-height:1;color:#a4faff;z-index:6}
 #chart{left:43%;top:76%;width:14%;height:24%;background:radial-gradient(ellipse,#67eaff40,transparent 65%)}
 #cargo,#ship{top:82%;width:13%;height:18%}#cargo{left:8.5%}#ship{right:7.5%}
 #upgrade{left:64%;top:85%;width:11%;height:15%}
@@ -28,7 +30,7 @@ text{fill:#cefbff;font:18px monospace;letter-spacing:2px}
 {const q=new URLSearchParams(location.search),keys=['voyage1','capturePending','mineLevel'];try{
  if(q.has('new')&&!sessionStorage.newGame){const old={};for(const k of keys)if(localStorage[k]!=null)old[k]=localStorage[k];if(old.voyage1&&!localStorage.oldSave)localStorage.oldSave=JSON.stringify(old);keys.forEach(k=>localStorage.removeItem(k));sessionStorage.newGame=1}
  if(q.has('old')&&localStorage.oldSave){keys.forEach(k=>localStorage.removeItem(k));Object.assign(localStorage,JSON.parse(localStorage.oldSave));localStorage.removeItem('oldSave');sessionStorage.removeItem('newGame')}}catch{}}
-</script><script src="ship-data.js?v=7"></script><main><canvas id="sky"></canvas><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
+</script><script src="ship-data.js?v=8"></script><main><canvas id="sky"></canvas><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
 <a id="cargo" href="salvage-board.html"><span>MINE</span></a>
 <script>// 채굴선이 싣고 온 광석이 있으면 버튼을 UNLOAD(내리기)로 바꾸고 반짝임
 addEventListener("pageshow",()=>{let n=0;try{n=JSON.parse(localStorage.capturePending||"{}").cargo?.length||0}catch{}
@@ -36,6 +38,7 @@ addEventListener("pageshow",()=>{let n=0;try{n=JSON.parse(localStorage.capturePe
 <a id="refinery" href="salvage-board.html#refinery"><span>REFINE</span></a>
 <a id="upgrade" href="upgrade.html"><span>UPGRADE</span></a>
 <button id="chart"><span>MAP</span></button>
+<button id="gear" data-options aria-label="OPTIONS" title="OPTIONS">⚙</button>
 <a id="ship" href="repair-board.html"><span></span></a>
 <section hidden>
 <h2>STAR MAP　/　SOL</h2>
@@ -102,7 +105,7 @@ const turrets=Array.from({length:partCount(gear,'turret')},(_,i)=>({t:1+i*.3,fla
 let shield=SH.hits,shieldT=0,shieldFlash=0
 function setKey(e,down){
  const k=KEYS[e.key?.toLowerCase()]
- if(!k||!map.hidden)return
+ if(!k||!map.hidden||LANG.opened)return
  held[k]=down
  e.preventDefault?.()
 }
@@ -121,7 +124,7 @@ addEventListener('mousemove',e=>{
  aim.on=true
 })
 addEventListener('mouseleave',()=>{aim.on=false})
-addEventListener('mousedown',e=>{if(e.button===0&&map.hidden&&!e.target.closest?.('a,button'))held.fire=true})
+addEventListener('mousedown',e=>{if(e.button===0&&map.hidden&&!LANG.opened&&!e.target.closest?.('a,button'))held.fire=true})
 addEventListener('mouseup',e=>{if(e.button===0)held.fire=false})
 addEventListener('contextmenu',e=>e.preventDefault())
 function newStar(z){return{x:(Math.random()*2-1)*SPREAD,y:(Math.random()*2-1)*SPREAD*.6,z:z??Math.random()*.98+.02,px:null,py:null}}
@@ -435,7 +438,7 @@ const shots=[]
 // 전투기 출격: F(또는 버튼) = 출격, 나가 있을 때 다시 F = 복귀. 시간이 다 되면 스스로 돌아와 다시 준비함
 const sortie={state:'ready',t:0}
 function orderSortie(){
- if(!FIGHTERS||!map.hidden)return
+ if(!FIGHTERS||!map.hidden||LANG.opened)return
  if(sortie.state==='out')return endSortie('Fighters, come back!')
  if(sortie.state==='rest')return say('Fighters need '+Math.ceil(sortie.t)+' more seconds.',2)
  const cost=SMALL.fighter.sortie*FIGHTERS
@@ -447,7 +450,7 @@ function stepSortie(dt){
  if(!FIGHTERS)return
  if(sortie.state!=='ready'){sortie.t-=dt;if(sortie.t<=0){if(sortie.state==='out')endSortie('Fighters are coming home.');else{sortie.state='ready';say('Fighters are ready! Press F.',2.5,3)}}}
  const b=$h('sortie'),s=Math.max(0,Math.ceil(sortie.t)),text={ready:'LAUNCH FIGHTER'+(FIGHTERS>1?'S ×'+FIGHTERS:'')+' [F] ⚡'+SMALL.fighter.sortie*FIGHTERS,out:'COME BACK [F] · '+s+'s',rest:'FIGHTER REST · '+s+'s'}[sortie.state]
- if(b.textContent!==text){b.textContent=text;b.className=sortie.state}
+ if(b.last!==text){b.last=b.textContent=text;b.className=sortie.state}
 }
 addEventListener('keydown',e=>{if(e.key?.toLowerCase()==='f'&&!e.repeat)orderSortie()})
 addEventListener('message',e=>{const d=e.data;if(d&&d.wideKey==='keydown'&&!d.repeat&&d.key?.toLowerCase()==='f')orderSortie()})
@@ -481,7 +484,7 @@ let last=performance.now()
 function fly(now){
  requestAnimationFrame(fly)
  const dt=Math.min(.05,(now-last)/1000);last=now
- if(!map.hidden)return
+ if(!map.hidden||LANG.opened)return
  // 속도: Q 누르는 동안 올리고, E 누르는 동안 내림. 손을 떼면 그 속도 유지
  if(held.faster)ship.speed=Math.min(MAX_FWD,ship.speed+.5*dt)
  if(held.slower)ship.speed=Math.max(0,ship.speed-.6*dt)
