@@ -31,12 +31,12 @@ nav .on{border-color:#7cf4ff;background:#0f4259;box-shadow:0 0 12px #29cff466}
 .row button{flex:1 0 212px;display:grid;grid-template-columns:auto 1fr;align-content:center;gap:0 8px;border:1px solid #ffb057;border-radius:7px;background:#3b2710e6;padding:3px 8px;text-align:left;font-size:10.5px;line-height:1.28;min-width:0}
 .row button>span{min-width:0}.row b{display:block;font-size:12px;letter-spacing:.03em}.row em{font-style:normal;font-weight:800;color:#ffd36b;display:block;font-size:11.5px;margin-top:1px}.row i{white-space:nowrap;font-style:normal;color:#7ff6ff;display:block}
 .row svg,.row img{width:40px;height:40px;align-self:center;object-fit:contain;fill:none;stroke:#7ff6ff;stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
-.row .grow,.row .short{flex-basis:128px}.row .grow{border-color:#7cf4ff;background:#0b3345e6}.row .use{border-color:#2fc6e6;background:#0b3345e6}.row .on{border-color:#ffd36b;background:#5a3b12e6}
+.row .grow,.row .short{flex-basis:128px}.row .wide{flex-basis:190px}.row .grow{border-color:#7cf4ff;background:#0b3345e6}.row .use{border-color:#2fc6e6;background:#0b3345e6}.row .on{border-color:#ffd36b;background:#5a3b12e6}
 .row button:disabled{cursor:inherit}.row button:disabled:not(.on){border-color:#2e5668;background:#0a1c28e6;color:#7d9ca8}.row button:disabled:not(.on) em{color:#8ea6ae}
 :focus-visible{outline:2px solid #fff}
 </style>
 <header><button id=back>‹ BRIDGE</button><b>SHIP UPGRADE</b><span id=cr></span></header><nav></nav><div id=list></div><div id=say></div>
-<script src="ship-data.js?v=5"></script><script src="ship-view.js?v=5"></script>
+<script src="ship-data.js?v=6"></script><script src="ship-view.js?v=6"></script>
 <script>
 const $=s=>document.querySelector(s)
 const ICON={
@@ -73,7 +73,7 @@ function draw(){
  $('#list').innerHTML=`<div class=yard><div class=view>${drawShip(g,{sel,fresh,flip,hot})}</div><div class=row></div><button class=flip>OTHER SIDE</button><div class=stats></div></div>`
  $('.flip').onclick=()=>{flip=!flip;if(sel&&sel[0]==='s'){const p=sel.split(':');sel=[...p.slice(0,3),1-p[3]].join(':')}draw()}
  // 배의 어디를 눌러도 그 물건을 고르는 줄이 열림
- $('.view').onclick=e=>{const s=e.target.closest('[data-slot]')?.dataset.slot;if(!s)return;tab={e:'engine',w:'weapon'}[s[0]]||'ship';sel=s;scroll[tab]=0;msg='';draw()}
+ $('.view').onclick=e=>{const s=e.target.closest('[data-slot]')?.dataset.slot;if(!s)return;tab={e:'engine',w:'weapon',h:'shield'}[s[0]]||'ship';sel=s;scroll[tab]=0;msg='';draw()}
  const row=$('.row'),add=o=>{const b=document.createElement('button');b.className=o.c||'';b.innerHTML=(o.art||'<u></u>')+`<span><b>${o.t}</b>${o.n||''}${o.s?`<i>${o.s}</i>`:''}<em>${o.p}</em></span>`;b.disabled=!o.act;b.onclick=o.act||null;if(o.test){b.onpointerenter=b.onfocus=()=>stats(v,g,o.test);b.onpointerleave=b.onblur=()=>stats(v,g)}row.append(b)}
  // 떼기·팔기는 두 번 눌러야 됨
  const twice=fn=>{let sure=false;return e=>{if(sure)return fn();sure=true;e.currentTarget.querySelector('em').textContent='SURE?'}}
@@ -99,6 +99,9 @@ function draw(){
  }
  if(tab==='weapon')swap(WEAPONS,'weapon',(w,k)=>`POWER ${{laser:1,scatter:2,missile:5,homing:3}[k]} · RATE ${{laser:5,scatter:3,missile:1,homing:3}[k]}`)
  if(tab==='battery')swap(BATTERIES,'battery',b=>`ENERGY ${b.energy} · OUTPUT ${b.output}`)
+ if(tab==='shield'){
+  const lv=g.shieldLv,U=SHIELD_UP,full=lv>=U.max,price=U.base*(lv+1),off=!shieldOf(g).hits
+  add({t:'SHIELD MACHINE',n:full?'Best machine':off?'Pick a shield first':shieldBonus(lv+1)>shieldBonus(lv)?'+1 hit, fills faster':'Fills 8% faster',s:'LEVEL '+lv+' / '+U.max,p:full?'MAX':'LEVEL UP · '+cr(price),c:'grow wide',act:!full&&!off&&money>=price?()=>{fresh='shield';change(price,g=>g.shieldLv++,'Shield machine is level '+(lv+1)+'!')}:null})}
  if(tab==='shield')swap(SHIELDS,'shield',x=>x.hits?`HITS ${x.hits} · ${x.sec}s · NEEDS ${x.need}`:'')
  const toShip=()=>{tab='ship';msg='';sel=slots.find(s=>!parts[s]&&s[0]==='s')||null;draw()}
  if(tab==='cabin'){
@@ -117,7 +120,7 @@ function draw(){
  if(msg)$('#say').textContent=msg
  else if(tab==='ship'||tab==='engine')$('#say').textContent=tab==='ship'?'Click a place on the ship. Point at a card to see the change.':'Buy more engines. Click one on the ship to take it off. Fast ships eat more energy.'
  else if(tab==='battery'||tab==='shield'){const b=balance(g),c=pct(b.cool),low=b.need>b.out
-  $('#say').innerHTML=`BALANCE: output <b>${b.out}</b> - shield <b class="${low?'bad':''}">${b.need}</b> = <b>${b.spare}</b> left · shield refill <b class="${low?'bad':''}">${b.sec?Math.round(b.sec)+'s'+(low?' (SLOW)':''):'-'}</b> · weapon cooling <b class="${c<100?'bad':''}">${c}%</b>`}
+  $('#say').innerHTML=`BALANCE: output <b>${b.out}</b> - shield <b class="${low?'bad':''}">${b.need}</b> = <b>${b.spare}</b> left · shield <b>${shieldOf(g).hits} hits</b>, refill <b class="${low?'bad':''}">${b.sec?Math.round(b.sec)+'s'+(low?' (SLOW)':''):'-'}</b> · weapon cooling <b class="${c<100?'bad':''}">${c}%</b>`}
  else $('#say').textContent={dock:'Each mining trip uses '+(shipBase(g)+fleetEnergy(g))+' energy: ship '+shipBase(g)+' + small ships '+fleetEnergy(g)+'.',weapon:'Pick one weapon for your ship.',cabin:g.cabin?'Pick your crew.':'You need a CABIN on the ship first.'}[tab]
 }
 // 왼쪽 위: 남은 배터리와 배의 힘. 카드에 마우스를 올리면 그걸 샀을 때 바뀌는 값을 화살표로 보여 줌

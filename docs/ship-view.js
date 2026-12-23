@@ -42,11 +42,23 @@ function drawShip(g,o){
   group(!kind?ghost(x+6,-13,z,L-12,26,12):kind==='turret'?box(x+8,-14,z,26,28,10,'turret')+box(x+30,-8,z+4,26,4,4,'gun')+box(x+30,4,z+4,26,4,4,'gun')
    :kind==='gen'?box(x+7,-14,z,32,28,10,'gen')+box(x+13,-9,z+10,20,18,13,'gen')+box(x+20,-3,z+23,6,6,15,'fire')
    :box(x+6,-15,z,34,30,15,'cooler')+[0,1,2].map(c=>face(x+10+c*10,z+3,6,9,15,'#12222c')).join(''),cls(s,kind),s)}
- // 앞머리 = 함교. 무기는 코끝에 달림
+ // 앞머리 = 함교. 두 번째 상자 = 무기, 코끝 = 보호막 기계
  const X=long,h=(decks-1)*D*.75
- group(box(X,-32*k,-14*k,28*k,64*k,28*k+h,'hull')+box(X+7*k,-13*k,14*k+h,18*k,26*k,10*k,'dark')+box(X+22*k,-10*k,17*k+h,4*k,20*k,5*k,'fire')
-  +box(X+28*k,-23*k,-12*k,26*k,46*k,21*k+h*.5,'hull')
-  +({laser:box(X+54*k,-3*k,-6*k,34*k,6*k,6*k,'fire'),scatter:[-15,-3,9].map(y=>box(X+54*k,y*k,-6*k,16*k,8*k,8*k,'gun')).join(''),missile:[-17,5].map(y=>box(X+48*k,y*k,-9*k,24*k,13*k,13*k,'turret')).join(''),homing:box(X+54*k,-11*k,-9*k,16*k,22*k,14*k,'gen')+box(X+70*k,-5*k,-5*k,5*k,10*k,6*k,'fire')})[g.weapon],'part'+(o.hot==='weapon'?' hot':'')+(o.fresh==='weapon'?' clank':''),'w:0')
+ group(box(X,-32*k,-14*k,28*k,64*k,28*k+h,'hull')+box(X+7*k,-13*k,14*k+h,18*k,26*k,10*k,'dark')+box(X+22*k,-10*k,17*k+h,4*k,20*k,5*k,'fire'))
+ // 무기: 두 번째 상자 전체. 무기를 바꾸면 상자째 바뀜. 양옆 포신은 보호막 기계를 사이에 두고 뒤쪽 → 기계 → 앞쪽 순서로 그림
+ const W0=g.weapon,wx=X+28*k,wl=26*k,wh=21*k+h*.5,wt=-12*k+wh,wc='part'+(o.hot==='weapon'?' hot':'')+(o.fresh==='weapon'?' drop':'')
+ const body={laser:'hull',scatter:'gun',missile:'turret',homing:'gen'}[W0],near=(x,z,l,q,c)=>face(wx+x*k,-12*k+z*wh,l*k,q*wh,23*k,c)
+ const barrel=y=>({laser:box(wx+wl,y,-4*k,26*k,5*k,5*k,'fire')+box(wx+wl,y-1.5*k,-5.5*k,8*k,8*k,8*k,'dark'),scatter:[-9,-1,7].map(z=>box(wx+wl,y-1*k,z*k,11*k,6*k,6*k,'dark')).join(''),missile:'',homing:box(wx+wl,y-1*k,-5*k,9*k,8*k,9*k,'dark')+box(wx+wl+9*k,y+1*k,-3*k,3*k,4*k,5*k,'fire')})[W0]
+ const top=({laser:box(wx+5*k,-4*k,wt,18*k,8*k,5*k,'fire'),scatter:[-15,-4,7].map(y=>box(wx+4*k,y*k,wt,26*k,8*k,6*k,'dark')).join(''),missile:[-19,-6,7].map(y=>box(wx+3*k,y*k,wt,20*k,11*k,9*k,'hull')+box(wx+23*k,(y+2)*k,wt+2*k,9*k,7*k,5*k,'f_racer')).join(''),homing:box(wx+5*k,-11*k,wt,16*k,22*k,6*k,'dark')+box(wx+8*k,-7*k,wt+6*k,10*k,14*k,8*k,'fire')})[W0]
+ const mark={laser:near(4,.3,18,.12,'#7ff6ff')+near(4,.6,18,.12,'#7ff6ff'),scatter:[4,11,18].map(x=>near(x,.25,4,.5,'#1c110c')).join(''),missile:[4,11,18].map(x=>near(x,.2,5,.25,'#ffb057')+near(x,.55,5,.25,'#ffb057')).join(''),homing:near(6,.25,14,.5,'#1b1d3a')+near(10,.4,6,.2,'#7ff6ff')}[W0]
+ group(barrel(-20*k)+box(wx,-23*k,-12*k,wl,46*k,wh,body)+mark+top,wc,'w:0')
+ // 보호막 기계: 꺼짐이면 어두움. 단계가 오를수록 고리가 늘고 길어짐
+ const on=shieldOf(g).hits>0,lv=g.shieldLv,c=on?{none:'fire',light:'fire',guard:'f_agile',heavy:'f_master',burst:'f_racer'}[g.shield]:'dark'
+ let m=box(X+54*k,-9*k,-10*k,8*k,18*k,16*k,'hull')
+ for(let i=0;i<=lv;i++){const x=X+(62+i*6)*k,r=(8-i*.7)*k;m+=box(x,-3*k,-5*k,3*k,6*k,6*k,'dark')+box(x+3*k,-r,-2*k-r,3*k,r*2,r*2,c)}
+ m+=box(X+(68+lv*6)*k,-2.5*k,-4.5*k,6*k,5*k,5*k,on?'fire':'dark')
+ group(m,'part'+(o.hot==='shield'?' hot':'')+(o.fresh==='shield'?' clank':''),'h:0')
+ const front=barrel(15*k);if(front)group(front,wc,'w:0')
  const shield=shieldOf(g).hits?`<ellipse cx="${W/2}" cy="${H/2}" rx="${long*.5+105*k}" ry="${46+len*4+decks*17}" transform="rotate(9 ${W/2} ${H/2})" fill="none" stroke="#7ff6ff" stroke-width="${o.hot==='shield'?2.5:1.2}" stroke-dasharray="14 6" opacity="${o.hot==='shield'?.9:.45}" pointer-events="none"/>`:''
  // 작은 배는 당겨서, 큰 배는 물러서서 봄(그래도 커지는 것은 보임)
  const zoom=1.4-.31*(len-3)/5-.23*(decks-1)/2,w=W/zoom,h2=H/zoom

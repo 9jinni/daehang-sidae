@@ -58,6 +58,9 @@ const SHIELDS={
  heavy:{name:'HEAVY',hits:4,sec:26,need:10,price:40000,note:'Four hits, slow and hungry'},
  burst:{name:'BURST',hits:2,sec:16,need:8,burst:1.3,price:45000,note:'A hit breaks rocks near us'}
 }
+// 코끝의 보호막 기계 단계: 한 단계마다 8% 빨리 차고, 3단계와 5단계에 막는 횟수 +1. n번째 값 = base × n
+const SHIELD_UP={max:5,base:9000,fast:.08}
+const shieldBonus=lv=>(lv>=3)+(lv>=5)
 // 배터리: energy = 최대 에너지, output = 출력(보호막과 무기 냉각이 나눠 씀)
 const BATTERIES={
  basic:{name:'BASIC',energy:1000,output:5,price:0,note:'Middle energy, low output'},
@@ -79,7 +82,7 @@ function starTrip(g){
  return{use,sec:45/(1.6*E.speed),max:maxPower({gear:g}),trips:maxPower({gear:g})/use}
 }
 // 보호막 물건 + 위에 붙인 보호막 장치. 보호막 물건이 없어도 장치만으로 14초짜리 보호막이 생김
-function shieldOf(g){const s=SHIELDS[g.shield],n=partCount(g,'gen');return{...s,hits:s.hits+n*PARTS.gen.hits,need:s.need+n*PARTS.gen.need,sec:s.sec||(n?14:0)}}
+function shieldOf(g){const s=SHIELDS[g.shield],n=partCount(g,'gen');const hits=s.hits+n*PARTS.gen.hits,lv=g.shieldLv;return{...s,hits:hits?hits+shieldBonus(lv):0,need:s.need+n*PARTS.gen.need,sec:(s.sec||(n?14:0))*(1-SHIELD_UP.fast*lv)}}
 // 균형: 출력이 보호막이 먹는 양보다 모자라면 그만큼 늦게 참. 남는 출력은 무기를 식힘(남는 출력 5 = 보통, 1마다 ±6%)
 function balance(g){
  const s=shieldOf(g),out=BATTERIES[g.battery].output,spare=Math.max(0,out-s.need)
@@ -109,7 +112,7 @@ function gearOf(v){
  const main=ENGINES[g.engine]&&(g.own||[]).includes(g.engine)?g.engine:'std'
  let engines=Array.isArray(g.engines)?g.engines.filter(k=>ENGINES[k]):[...Array(2*frame.decks).fill(main),...['racer','agile','master'].filter(k=>k!==main&&(g.own||[]).includes(k))]
  engines=engines.slice(0,ENGINE_MAX);if(!engines.length)engines=['std']
- return{engines,weapon:own.has(g.weapon)&&WEAPONS[g.weapon]?g.weapon:'laser',own:[...own],frame,dock,fleet,cabin,battery:pick('battery',BATTERIES,'basic'),shield:pick('shield',SHIELDS,'none'),hired,crew:(g.crew||[]).filter(k=>hired.includes(k)).slice(0,cabin)}
+ return{engines,weapon:own.has(g.weapon)&&WEAPONS[g.weapon]?g.weapon:'laser',own:[...own],frame,dock,fleet,cabin,battery:pick('battery',BATTERIES,'basic'),shield:pick('shield',SHIELDS,'none'),shieldLv:Math.max(0,Math.min(SHIELD_UP.max,g.shieldLv|0)),hired,crew:(g.crew||[]).filter(k=>hired.includes(k)).slice(0,cabin)}
 }
 const fleetCount=(g,k)=>g.fleet.filter(x=>x===k).length
 // 부품 값, 뗄 때 돌려받는 돈(마지막 값의 절반)
