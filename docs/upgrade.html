@@ -98,7 +98,7 @@ function dock(g,money){
   else if(i===g.dock){const price=DOCK.base*(g.dock-DOCK.start+1);d.innerHTML='<b>+1 PLACE</b>';const b=document.createElement('button');b.className='buy';b.textContent=cr(price);b.disabled=money<price;b.onclick=()=>change(price,g=>g.dock++,'The dock is bigger now!');d.append(b)}
   else d.innerHTML='<b>LOCKED</b>'
   bays.append(d)}
- for(const k in SMALL){const s=SMALL[k],d=document.createElement('div');d.className='card';d.innerHTML=`<div class=art>${shipArt(k)}</div><h3>${s.name}</h3><p>${s.note}<br>Trip energy ${s.energy}</p>`
+ for(const k in SMALL){const s=SMALL[k],d=document.createElement('div');d.className='card';d.innerHTML=`<div class=art>${shipArt(k)}</div><h3>${s.name}</h3><p>${s.note}<br>${s.sortie?'Launch energy '+s.sortie:'Trip energy '+s.energy}</p>`
   const b=document.createElement('button');b.textContent=free?cr(s.price):'NO PLACE';b.disabled=!free||money<s.price;b.onclick=()=>change(s.price,g=>g.fleet.push(k),s.name+' is in the dock!');d.append(b);shop.append(d)}
  $('#list').append(box)
 }

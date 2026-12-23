@@ -25,9 +25,10 @@ const LEVELS={cabin:{max:3,base:10000}}
 // 선착장: 자리 수만큼 소형선을 세움. 첫 자리 = 처음 받은 1인승 채굴선(못 팖). n번째로 늘리는 값 = base × n
 const DOCK={start:1,max:5,base:15000},SELL_RATE=.5
 // energy = 채굴 한 번 나갈 때마다 드는 에너지
+// 전투기는 선착장에서 기다리다 출격 명령(F)을 받을 때만 나감: sortie = 출격 한 번 에너지(한 대), stay = 나가 있는 초, rest = 돌아와 준비하는 초
 const SMALL={
  miner:{name:'MINER',energy:50,ore:10,price:40000,note:'Digs by itself: +10 ore each trip'},
- fighter:{name:'FIGHTER',energy:20,cool:1.6,dmg:1,price:30000,note:'Shoots near rocks for you'},
+ fighter:{name:'FIGHTER',energy:0,sortie:20,stay:25,rest:20,cool:.9,dmg:1,price:30000,note:'Press F: it flies out and shoots rocks'},
  scout:{name:'SCOUT',energy:20,price:20000,note:'Finds stars sooner, more time to reach'}
 }
 const HULL_FIX=100   // 선체 0일 때 응급 수리에 드는 에너지

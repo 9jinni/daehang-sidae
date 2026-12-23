@@ -90,7 +90,7 @@ const ship={speed:.06,turn:0,roll:0,pitch:0,hull:100,heat:0,overheat:false,score
 const save0=readSave(),gear=gearOf(save0),ENG=ENGINES[gear.engine],GUN=WEAPONS[gear.weapon]
 const MAX_FWD=ENG.speed,FUEL=ENG.fuel*(hasCrew(save0,'pilot')?.85:1)
 const SH=SHIELDS[gear.shield],BAL=balance(gear)
-const SCOUTS=fleetCount(gear,'scout'),FIGHTERS=fleetCount(gear,'fighter'),wing=Array.from({length:FIGHTERS},(_,i)=>({t:.4+i*.5,x:i%2?1250-(i>>1)*110:350+(i>>1)*110,y:455+(i>>1)*28,flash:0}))
+const SCOUTS=fleetCount(gear,'scout'),FIGHTERS=fleetCount(gear,'fighter'),wing=Array.from({length:FIGHTERS},(_,i)=>({p:0,t:.4+i*.3,x:i%2?1250-(i>>1)*110:350+(i>>1)*110,y:455+(i>>1)*28,flash:0}))
 let shield=SH.hits,shieldT=0,shieldFlash=0
 function setKey(e,down){
  const k=KEYS[e.key?.toLowerCase()]
@@ -353,6 +353,7 @@ hudCss.textContent=`
 #hull .bar i{flex:1;height:.75cqw;background:linear-gradient(#bffcff,#2fc6e6);box-shadow:0 0 6px #29cff4}
 #hull .bar i.off{background:#0b2a37;box-shadow:none}
 #hull.low .bar i{background:linear-gradient(#ffc4b6,#e6452f);box-shadow:0 0 6px #ff3b1f}
+#sortie{left:80.5%;top:58%;width:15.5%;height:8%;place-items:center;border:1px solid #7cf4ff;border-radius:6px;background:#0b3345d9;font:800 1.15cqw system-ui;letter-spacing:.02em}#sortie[hidden]{display:none}#sortie.out{border-color:#ffb057;color:#ffcf8a;background:#4a2a08d9}#sortie.rest{border-color:#3d6473;color:#7fa3b0}
 #shield{left:66.5%;top:6.3%;font:bold .9cqw monospace;letter-spacing:.1em;white-space:nowrap}#shield i{display:inline-block;width:1.3cqw;height:.75cqw;margin-left:.3cqw;border:1px solid #6fefff}#shield i.f{background:#4fe3ff;box-shadow:0 0 6px #29cff4}
 #keys{left:50%;top:10.6%;transform:translateX(-50%);font-size:.72cqw;opacity:.55;white-space:nowrap}
 #sub{left:50%;top:15.5%;transform:translateX(-50%);width:max-content;max-width:33cqw;font:bold 1.05cqw sans-serif;color:#eaffff;background:#010a12c4;padding:.35cqw .9cqw;border-left:3px solid #ffc860;opacity:0;transition:opacity .25s;text-align:center}
@@ -387,6 +388,7 @@ mainEl.insertAdjacentHTML('beforeend',`
 <div class="hud" id="dmg"></div>
 <div class="hud" id="hull"><i class="ic"></i>HULL<div class="bar">${'<i></i>'.repeat(10)}</div></div>
 <div class="hud" id="shield"></div>
+<button id="sortie" hidden></button>
 <div class="hud" id="keys">MOUSE aim · CLICK fire · W/S speed · A/D turn · SPACE fire</div>
 <div class="hud" id="sub"></div>
 <div class="hud" id="comm"><div class="face"><iframe id="reinaFeed" tabindex="-1" title="Reina radio"></iframe></div><div class="side"><span><i class="ic i4"></i>REINA<br>RADIO</span><div class="wave">${[1,2,3,4,5,6].map(n=>`<i style="animation-delay:-${n*.13}s"></i>`).join('')}</div></div></div>
@@ -422,6 +424,26 @@ const lines={hit:['Hit! Nice.','One more down!','Clean shot, captain.'],
 const pick=a=>a[Math.floor(Math.random()*a.length)]
 let hitCount=0
 const shots=[]
+// 전투기 출격: F(또는 버튼) = 출격, 나가 있을 때 다시 F = 복귀. 시간이 다 되면 스스로 돌아와 다시 준비함
+const sortie={state:'ready',t:0}
+function orderSortie(){
+ if(!FIGHTERS||!map.hidden)return
+ if(sortie.state==='out')return endSortie('Fighters, come back!')
+ if(sortie.state==='rest')return say('Fighters need '+Math.ceil(sortie.t)+' more seconds.',2)
+ const cost=SMALL.fighter.sortie*FIGHTERS
+ if(fuelLeft<cost)return say('Not enough energy to launch.',2.5,5)
+ useEnergy(cost);sortie.state='out';sortie.t=SMALL.fighter.stay;say(FIGHTERS>1?'Fighters, go go go!':'Fighter, go!',2.5,3)
+}
+function endSortie(line){sortie.state='rest';sortie.t=SMALL.fighter.rest;say(line,2.5)}
+function stepSortie(dt){
+ if(!FIGHTERS)return
+ if(sortie.state!=='ready'){sortie.t-=dt;if(sortie.t<=0){if(sortie.state==='out')endSortie('Fighters are coming home.');else{sortie.state='ready';say('Fighters are ready! Press F.',2.5,3)}}}
+ const b=$h('sortie'),s=Math.max(0,Math.ceil(sortie.t)),text={ready:'LAUNCH FIGHTER'+(FIGHTERS>1?'S ×'+FIGHTERS:'')+' [F] ⚡'+SMALL.fighter.sortie*FIGHTERS,out:'COME BACK [F] · '+s+'s',rest:'FIGHTER REST · '+s+'s'}[sortie.state]
+ if(b.textContent!==text){b.textContent=text;b.className=sortie.state}
+}
+addEventListener('keydown',e=>{if(e.key?.toLowerCase()==='f'&&!e.repeat)orderSortie()})
+addEventListener('message',e=>{const d=e.data;if(d&&d.wideKey==='keydown'&&!d.repeat&&d.key?.toLowerCase()==='f')orderSortie()})
+if(FIGHTERS){$h('sortie').hidden=false;$h('sortie').onclick=e=>{e.currentTarget.blur();orderSortie()}}
 function hurt(a,n){
  const p=rockScreen(a);a.hp-=n;a.flash=.08
  for(let i=0;i<5;i++)sparks.push({x:p.sx,y:p.sy,vx:(Math.random()-.5)*160,vy:(Math.random()-.5)*160,life:.25,max:.25,c:'#bff8ff',s:2})
@@ -583,9 +605,13 @@ function fly(now){
  }
  flyShots(dt,turnWith,move)
  // 전투기(선착장): 창밖 양옆에서 함께 날며 가까운 운석을 쏨
+ stepSortie(dt)
  for(const w of wing){
-  w.t-=dt;w.flash=Math.max(0,w.flash-dt);const x=w.x+Math.sin(now/900+w.x)*14,y=w.y+Math.cos(now/700+w.x)*9
-  if(w.t<=0){let best=null;for(const a of rocks)if(a.z>.1&&a.z<3){const p=rockScreen(a);if(p.sx>60&&p.sx<1540&&p.sy>20&&p.sy<600&&(!best||a.z<best.z))best=a}
+  w.p=Math.max(0,Math.min(1,w.p+(sortie.state==='out'?dt/1.3:-dt/1.1)));if(!w.p)continue
+  // p 0 = 선착장(화면 아래), 1 = 제자리. 아래에서 솟아올라 자리를 잡음
+  const e=1-(1-w.p)**3,x=800+(w.x-800)*e+Math.sin(now/900+w.x)*14*e,y=760+(w.y-760)*e+Math.cos(now/700+w.x)*9*e
+  w.t-=dt;w.flash=Math.max(0,w.flash-dt)
+  if(w.p===1&&w.t<=0){let best=null;for(const a of rocks)if(a.z>.1&&a.z<3){const p=rockScreen(a);if(p.sx>60&&p.sx<1540&&p.sy>20&&p.sy<600&&(!best||a.z<best.z))best=a}
    if(best){const p=rockScreen(best);w.t=SMALL.fighter.cool;w.flash=.12;w.tx=p.sx;w.ty=p.sy;hurt(best,SMALL.fighter.dmg)}else w.t=.2}
   ctx.save();ctx.shadowColor='#29cff4';ctx.shadowBlur=10;ctx.fillStyle='#16303f';ctx.strokeStyle='#8fefff';ctx.lineWidth=2
   ctx.beginPath();ctx.moveTo(x,y-20);ctx.lineTo(x+9,y+4);ctx.lineTo(x+30,y+15);ctx.lineTo(x+8,y+14);ctx.lineTo(x,y+20);ctx.lineTo(x-8,y+14);ctx.lineTo(x-30,y+15);ctx.lineTo(x-9,y+4);ctx.closePath();ctx.fill();ctx.stroke()
