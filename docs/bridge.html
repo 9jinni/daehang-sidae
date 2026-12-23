@@ -90,6 +90,7 @@ const ship={speed:.06,turn:0,roll:0,pitch:0,hull:100,heat:0,overheat:false,score
 const save0=readSave(),gear=gearOf(save0),ENG=ENGINES[gear.engine],GUN=WEAPONS[gear.weapon]
 const MAX_FWD=ENG.speed,FUEL=ENG.fuel*(hasCrew(save0,'pilot')?.85:1)
 const SH=SHIELDS[gear.shield],BAL=balance(gear)
+const SCOUTS=fleetCount(gear,'scout'),FIGHTERS=fleetCount(gear,'fighter'),wing=Array.from({length:FIGHTERS},(_,i)=>({t:.4+i*.5,x:i%2?1250-(i>>1)*110:350+(i>>1)*110,y:455+(i>>1)*28,flash:0}))
 let shield=SH.hits,shieldT=0,shieldFlash=0
 function setKey(e,down){
  const k=KEYS[e.key?.toLowerCase()]
@@ -280,13 +281,13 @@ const rocks=Array.from({length:8},()=>newRock())   // 중경·근경은 드문�
 // ── 빛나는 신호(채집 미니게임 입구): 멀리서 나타나 시간 안에 다가가면 채집 화면으로 감 ──
 // dir = 우주선 기준 방향(단위 벡터, 하늘처럼 돌림), D = 거리. 앞을 향해 날면 D가 줄어듦
 const SIG_KINDS=[['shard','#6ff6ff','PLANET SHARD'],['isle','#ffcf6a','SPACE ISLE'],['wreck','#c493ff','OLD WRECK']]
-let signal=null,sigNext=performance.now()/1000+(new URLSearchParams(location.search).has('signal')?3:22)
+let signal=null,sigNext=performance.now()/1000+(new URLSearchParams(location.search).has('signal')?3:SCOUTS?11:22)
 const sigImg=new Image();sigImg.src='capture-signal.webp'
 function spawnSignal(){
  // 채집 연습 중(성공 2번 전)에는 쉬운 행성 조각이 앞쪽 가까이, 시간 넉넉히
  const practice=(+localStorage.mineLevel||0)<2
  const [kind,col,name]=SIG_KINDS[practice?0:Math.floor(Math.random()*3)]
- const yaw=(Math.random()-.5)*(practice?.5:1.6),pit=(Math.random()-.5)*(practice?.2:.5),T=practice?85:55
+ const yaw=(Math.random()-.5)*(practice?.5:1.6),pit=(Math.random()-.5)*(practice?.2:.5),T=(practice?85:55)*(1+Math.min(1,.4*SCOUTS))
  signal={kind,col,name,x:Math.sin(yaw)*Math.cos(pit),y:Math.sin(pit),z:Math.cos(yaw)*Math.cos(pit),D:practice?22+Math.random()*4:38+Math.random()*14,t:T,max:T,done:false}
  say('Captain! A glowing signal! Fly to it before it fades!',4,3)
 }
@@ -298,7 +299,7 @@ function drawSignal(dt){
   g.t-=dt
   g.D-=ship.speed*1.6*dt*Math.max(-.3,g.z)   // 그쪽을 향해 날아야 가까워짐
   g.D=Math.max(0,g.D)
-  if(g.t<=0){say('Signal lost… Too slow.',3,5);signal=null;sigNext=now+45+Math.random()*25;return}
+  if(g.t<=0){say('Signal lost… Too slow.',3,5);signal=null;sigNext=now+(45+Math.random()*25)*(SCOUTS?.5:1);return}
   if(g.D<2.5&&g.z>.9){g.done=true;ship.speed=Math.min(ship.speed,.2);say('We are here! Send out the mining ship!',2.5,3)
    setTimeout(()=>location.href='mining.html?k='+g.kind,1400)}
  }
@@ -581,6 +582,17 @@ function fly(now){
   }
  }
  flyShots(dt,turnWith,move)
+ // 전투기(선착장): 창밖 양옆에서 함께 날며 가까운 운석을 쏨
+ for(const w of wing){
+  w.t-=dt;w.flash=Math.max(0,w.flash-dt);const x=w.x+Math.sin(now/900+w.x)*14,y=w.y+Math.cos(now/700+w.x)*9
+  if(w.t<=0){let best=null;for(const a of rocks)if(a.z>.1&&a.z<3){const p=rockScreen(a);if(p.sx>60&&p.sx<1540&&p.sy>20&&p.sy<600&&(!best||a.z<best.z))best=a}
+   if(best){const p=rockScreen(best);w.t=SMALL.fighter.cool;w.flash=.12;w.tx=p.sx;w.ty=p.sy;hurt(best,SMALL.fighter.dmg)}else w.t=.2}
+  ctx.save();ctx.shadowColor='#29cff4';ctx.shadowBlur=10;ctx.fillStyle='#16303f';ctx.strokeStyle='#8fefff';ctx.lineWidth=2
+  ctx.beginPath();ctx.moveTo(x,y-20);ctx.lineTo(x+9,y+4);ctx.lineTo(x+30,y+15);ctx.lineTo(x+8,y+14);ctx.lineTo(x,y+20);ctx.lineTo(x-8,y+14);ctx.lineTo(x-30,y+15);ctx.lineTo(x-9,y+4);ctx.closePath();ctx.fill();ctx.stroke()
+  ctx.fillStyle='#ffb057';ctx.beginPath();ctx.arc(x,y+17,4+Math.random()*2,0,7);ctx.fill()
+  if(w.flash){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=w.flash/.12;ctx.strokeStyle='#ffcf8a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y-20);ctx.lineTo(w.tx,w.ty);ctx.stroke()}
+  ctx.restore()
+ }
  for(let i=beams.length-1;i>=0;i--){
   const b=beams[i];b.life-=dt;if(b.life<=0){beams.splice(i,1);continue}
   const gx=b.side?1530:69,gy=603   // 광선은 앞 유리 좌우 끝(아래 모서리)에서 나감

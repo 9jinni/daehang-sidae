@@ -22,6 +22,14 @@ const CREW={
 const CREW_PRICE=8000
 // n번째 값 = base × n
 const LEVELS={cabin:{max:3,base:10000}}
+// 선착장: 자리 수만큼 소형선을 세움. 첫 자리 = 처음 받은 1인승 채굴선(못 팖). n번째로 늘리는 값 = base × n
+const DOCK={start:1,max:5,base:15000},SELL_RATE=.5
+// energy = 채굴 한 번 나갈 때마다 드는 에너지
+const SMALL={
+ miner:{name:'MINER',energy:50,ore:10,price:40000,note:'Digs by itself: +10 ore each trip'},
+ fighter:{name:'FIGHTER',energy:20,cool:1.6,dmg:1,price:30000,note:'Shoots near rocks for you'},
+ scout:{name:'SCOUT',energy:20,price:20000,note:'Finds stars sooner, more time to reach'}
+}
 const HULL_FIX=100   // 선체 0일 때 응급 수리에 드는 에너지
 // 보호막: hits = 막는 횟수, sec = 한 칸 다시 차는 시간(초), need = 먹는 출력
 const SHIELDS={
@@ -50,9 +58,12 @@ function gearOf(v){
  const old={shield:['none','light','guard','heavy'][g.shield],battery:g.battery>0?'tank':'basic'}
  if(typeof g.shield==='number')own.add(old.shield);if(typeof g.battery==='number')own.add(old.battery)
  const pick=(k,set,base)=>{const id=typeof g[k]==='number'?old[k]:g[k];return own.has(id)&&set[id]?id:base}
+ const dock=Math.max(DOCK.start,Math.min(DOCK.max,g.dock||1)),fleet=['miner',...(g.fleet||[]).slice(1).filter(k=>SMALL[k])].slice(0,dock)
  const cabin=lv('cabin'),hired=(g.hired||[]).filter(k=>CREW[k])
- return{engine:own.has(g.engine)&&ENGINES[g.engine]?g.engine:'std',weapon:own.has(g.weapon)&&WEAPONS[g.weapon]?g.weapon:'laser',own:[...own],cabin,battery:pick('battery',BATTERIES,'basic'),shield:pick('shield',SHIELDS,'none'),hired,crew:(g.crew||[]).filter(k=>hired.includes(k)).slice(0,cabin)}
+ return{engine:own.has(g.engine)&&ENGINES[g.engine]?g.engine:'std',weapon:own.has(g.weapon)&&WEAPONS[g.weapon]?g.weapon:'laser',own:[...own],dock,fleet,cabin,battery:pick('battery',BATTERIES,'basic'),shield:pick('shield',SHIELDS,'none'),hired,crew:(g.crew||[]).filter(k=>hired.includes(k)).slice(0,cabin)}
 }
+const fleetCount=(g,k)=>g.fleet.filter(x=>x===k).length
+const fleetEnergy=g=>g.fleet.reduce((s,k)=>s+SMALL[k].energy,0)
 const hasCrew=(v,k)=>gearOf(v).crew.includes(k)
 const maxPower=v=>BATTERIES[gearOf(v).battery].energy
 const powerNow=v=>Math.min(maxPower(v),v.ev?v.power||0:Math.max(500,v.power||0))   // 처음 500

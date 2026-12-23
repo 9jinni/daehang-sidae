@@ -72,8 +72,8 @@ $('title').textContent='GROUND RADAR · '+K.name+(EASY.tag?' · '+EASY.tag:'')
 // ── 함선 에너지(정제실 power) ──
 const save=JSON.parse(localStorage.voyage1||'{}'),pending=JSON.parse(localStorage.capturePending||'{"energy":0,"metals":[]}')
 const BOTS=hasCrew(save,'miner')?2:0   // 선실의 광부 = 폭탄 로봇 +2
-// 채굴 한 번의 기본 에너지 = 함선 30 + 채굴선 한 대마다 50. 처음엔 채굴선 1대(voyage1.miners)
-const SHIP_E=30,MINER_E=50,LAUNCH=SHIP_E+MINER_E*Math.max(1,save.miners||1)
+// 채굴 한 번의 기본 에너지 = 함선 30 + 선착장 소형선마다(채굴선 50, 전투기·정찰선 20)
+const GEAR=gearOf(save),SHIP_E=30,LAUNCH=SHIP_E+fleetEnergy(GEAR),HELPERS=fleetCount(GEAR,'miner')-1
 let energy=Math.max(0,powerNow(save)-pending.energy),used=0
 const BITE_E=40
 function spend(n){const v=Math.min(energy,n);energy-=v;used+=v}
@@ -300,11 +300,13 @@ function finish(why){
  // 캔 광석을 화물로 실음 → 분류 게임에서 채굴선이 들어올 때 쏟아짐. 보너스 = 캔 것 중 가장 비싼 광석 덩이
  const cargo=[];haul.forEach((v,i)=>{for(let k=0;k<v*CHUNK;k++)cargo.push(ORE[i].k)});for(let k=0;k<gems*CHUNK;k++)cargo.push(K.k)
  const top=Math.max(...cargo);for(let k=0;k<bonus*CHUNK;k++)cargo.push(top)
+ // 도우미 채굴선: 한 대마다 광석 10개(두 덩이)를 스스로 캐 옴(내가 하나라도 캤을 때만 → 바로 이륙하는 꼼수 막기)
+ const helped=got?HELPERS*SMALL.miner.ore:0;for(let i=0;i<helped;i+=CHUNK){const h=[0,0,1,1,2,2,3][ri(0,6)];for(let k=0;k<CHUNK;k++)cargo.push(h)}
  localStorage.capturePending=JSON.stringify({energy:pending.energy+Math.round(used),metals:pending.metals||[],cargo:[...(pending.cargo||[]),...cargo]})
  if(rate>=.4)localStorage.mineLevel=(+localStorage.mineLevel||0)+1
  $('endTitle').textContent=got?(rate>=.7?'GREAT HAUL!':rate>=.4?'GOOD WORK!':'SMALL HAUL'):'EMPTY TANK';$('endTitle').style.color=rate>=.4?'#7dffb0':'#ff8a6a'
  $('endText').textContent=why+' · Got '+got+' of '+total+' · Lost '+lost
- $('endReward').textContent=got?'Grade '+grade+' · '+cargo.length+' ORE ON BOARD'+(bonus?' (BONUS +'+bonus*CHUNK+')':'')+' · press UNLOAD':'Make a path from the ore to the hose!'
+ $('endReward').textContent=cargo.length?'Grade '+grade+' · '+cargo.length+' ORE ON BOARD'+(bonus?' (BONUS +'+bonus*CHUNK+')':'')+(helped?' (HELPERS +'+helped+')':'')+' · press UNLOAD':'Make a path from the ore to the hose!'
  setTimeout(()=>{$('end').hidden=false;setTimeout(()=>$('back').click(),9000)},1700)   // 배가 떠오르는 모습을 먼저 보여 줌
 }
 $('back').onclick=()=>location.href='bridge.html'
