@@ -1,66 +1,132 @@
-// 회색 더미 전함 그리기 (업그레이드 창). 긴 프레임에 상자가 붙는 모습. 언리얼에서는 상자만 진짜 모형으로 바꾸면 됨
-// 칸 이름: 옆 = 's:층:마디:면'(면 0 = 보이는 쪽, 1 = 뒤쪽), 위 = 't:마디'(늘 맨 위층). 마디 0 = 머리 바로 뒤
-const SHIP_TONE={hull:['#4a6b7d','#2f4a5a','#223846'],dark:['#2f4654','#1d303c','#15242e'],fire:['#d6fbff','#7ff6ff','#2fc6e6'],f_std:['#d6fbff','#7ff6ff','#2fc6e6'],f_racer:['#ffe2b8','#ffb057','#e07a1f'],f_agile:['#d8ffe0','#7dffb0','#2fbf77'],f_master:['#f3e4ff','#d09bff','#9a5fe0'],
- gun:['#8a7466','#6b4a38','#4c3326'],
- hangar:['#4f7ea3','#2f5f86','#214661'],cabin:['#a58a55','#86692f','#634c20'],cell:['#4c9484','#2a7060','#1d5246'],turret:['#a8705a','#884c36','#643625'],gen:['#7c7fc0','#5a5da0','#414478'],cooler:['#9fb7c2','#74909d','#546c78']}
-// 엔진 종류별 길이. 개수별 줄 배치(아래 줄부터): 5개면 네 귀퉁이 + 가운데
-const ENGINE_LONG={std:1,racer:1.45,agile:.72,master:1.25}
-const ENGINE_ROWS=[[],[1],[2],[3],[2,2],[2,1,2],[3,3],[2,3,2],[3,2,3],[3,3,3],[3,4,3],[4,3,4],[4,4,4]]
-function drawShip(g,o){
- const {len,decks,parts}=g.frame,L=46,D=34,W=680,H=205,long=len*L,k=.72+len*.05+(decks-1)*.1,flip=o.flip?1:0
- const cx=W/2-(k*8),cy=H/2+22+(decks-1)*13-len*.8
- let out=''
- const P=(x,y,z)=>(cx+(x-long/2)*.94-y*.5).toFixed(1)+','+(cy+(x-long/2)*.17+y*.3-z*.88).toFixed(1)
- const poly=(p,f,s)=>`<polygon points="${p.join(' ')}" fill="${f}" ${s||''}/>`
- const box=(x,y,z,l,w,h,c)=>{const [t,s,f]=SHIP_TONE[c],X=x+l,Y=y+w,Z=z+h
-  return poly([P(x,Y,z),P(X,Y,z),P(X,Y,Z),P(x,Y,Z)],s)+poly([P(X,y,z),P(X,Y,z),P(X,Y,Z),P(X,y,Z)],f)+poly([P(x,y,Z),P(X,y,Z),P(X,Y,Z),P(x,Y,Z)],t)}
- const face=(x,z,l,h,Y,c)=>poly([P(x,Y,z),P(x+l,Y,z),P(x+l,Y,z+h),P(x,Y,z+h)],c,'stroke="none"')
- const group=(html,cls,slot)=>out+=`<g class="${cls||''}"${slot?` data-slot="${slot}"`:''}>${html}</g>`
- const ghost=(x,y,z,l,w,h)=>{const X=x+l,Y=y+w,Z=z+h;return poly([P(x,Y,z),P(X,Y,z),P(X,Y,Z),P(x,Y,Z)],'#29cff41c')+poly([P(x,y,Z),P(X,y,Z),P(X,Y,Z),P(x,Y,Z)],'#29cff42b')+poly([P(X,y,z),P(X,Y,z),P(X,Y,Z),P(X,y,Z)],'#29cff414')}
- const cls=(slot,has)=>(has?'part':'ghost')+(slot===o.sel?' sel':'')+(has&&has===o.hot?' hot':'')+(slot===o.fresh?(slot[0]==='t'?' drop':' clank'):'')
- // 격납고마다 안에 선 소형선 색(빨간 채굴선, 청록 전투기, 흰 정찰선)
- const bays=Object.keys(parts).filter(s=>parts[s]==='hangar').sort(slotOrder),shipIn=s=>({miner:'#d8412f',fighter:'#7ff6ff',scout:'#f2f7f9'})[g.fleet[1+bays.indexOf(s)]]
- // 뒤 엔진: 산 개수만큼. 새로 산 것이 가운데로 가게 가운데에서 먼 자리부터 채움
- const rows=ENGINE_ROWS[g.engines.length],ps=(g.engines.length>9?20:g.engines.length>4?23:26)*k,gap=ps+4,midZ=(decks-1)*D/2,spots=[]
- rows.forEach((c,r)=>{for(let i=0;i<c;i++)spots.push({y:(i-(c-1)/2)*gap,z:midZ+(r-(rows.length-1)/2)*gap})})
- spots.sort((a,b)=>Math.hypot(b.y,b.z-midZ)-Math.hypot(a.y,a.z-midZ)||b.y-a.y)
- g.engines.map((e,i)=>({e,i,...spots[i]})).sort((a,b)=>a.z-b.z||a.y-b.y).forEach(q=>{const l=50*k*ENGINE_LONG[q.e],y=q.y-ps/2,z=q.z-ps/2,s='e:'+q.i
-  group(box(-l-24,y+3,z+3,10,ps-6,ps-6,'f_'+q.e)+box(-l-14,y,z,l,ps,ps,'hull')+box(-l*.45-14,y-1.5,z-1.5,l*.16,ps+3,ps+3,'dark')+face(-l-9,q.z-2,l*.4,4,y+ps,SHIP_TONE['f_'+q.e][1]),'part'+(s===o.sel?' sel':'')+(s===o.fresh?' push':o.fresh==='len'?' back':''),s)})
- const wide=Math.max(60*k,Math.max(...rows)*gap),tall=Math.max(22*k+(decks-1)*D,rows.length*gap);group(box(-14,-wide/2,midZ-tall/2,14,wide,tall,'dark'),o.fresh==='len'?'back':'')
- for(let n=len-1;n>=0;n--){const x=(len-1-n)*L
-  for(let d=0;d<decks;d++){const z=d*D,A=[1,0].map(near=>({y:near?-40:12,s:`s:${d}:${n}:${near^flip}`})),up=o.fresh==='deck'&&d===decks-1?'drop':o.fresh==='len'&&n===len-1?'back':''
-   A.forEach((a,q)=>{const kind=parts[a.s],Y=a.y+28;let h
-    if(!kind)h=ghost(x+4,a.y,z-15,L-8,28,27)
-    else{h=box(x+3,a.y,z-15,L-6,28,28,kind)
-     if(q){if(kind==='hangar'){const c=shipIn(a.s);h+=face(x+8,z-12,L-16,20,Y,'#04101a');if(c)h+=face(x+13,z-9,L-26,9,Y,c)+face(x+18,z,L-36,4,Y,c)}
-      if(kind==='cabin')for(let r=0;r<2;r++)for(let c=0;c<4;c++)h+=face(x+8+c*8,z-9+r*10,5,5,Y,'#ffe9a8')
-      if(kind==='cell')for(let c=0;c<3;c++)h+=face(x+9+c*11,z-11,6,19,Y,'#7dffd8')}}
-    if(q===0){group(h,cls(a.s,kind),a.s);group(box(x,-11,z-7,L,22,15,'dark')+box(x+4,-4,z+8,6,8,6,'dark'),up)}
-    else group(h,cls(a.s,kind),a.s)})
-   group(box(x,-12,z+14,L,24,4,'hull'),up)}
-  const s='t:'+n,z=(decks-1)*D+18,kind=parts[s]
-  group(!kind?ghost(x+6,-13,z,L-12,26,12):kind==='turret'?box(x+8,-14,z,26,28,10,'turret')+box(x+30,-8,z+4,26,4,4,'gun')+box(x+30,4,z+4,26,4,4,'gun')
-   :kind==='gen'?box(x+7,-14,z,32,28,10,'gen')+box(x+13,-9,z+10,20,18,13,'gen')+box(x+20,-3,z+23,6,6,15,'fire')
-   :box(x+6,-15,z,34,30,15,'cooler')+[0,1,2].map(c=>face(x+10+c*10,z+3,6,9,15,'#12222c')).join(''),cls(s,kind),s)}
- // 앞머리 = 함교. 두 번째 상자 = 무기, 코끝 = 보호막 기계
- const X=long,h=(decks-1)*D*.75
- group(box(X,-32*k,-14*k,28*k,64*k,28*k+h,'hull')+box(X+7*k,-13*k,14*k+h,18*k,26*k,10*k,'dark')+box(X+22*k,-10*k,17*k+h,4*k,20*k,5*k,'fire'))
- // 무기: 두 번째 상자 전체. 무기를 바꾸면 상자째 바뀜. 양옆 포신은 보호막 기계를 사이에 두고 뒤쪽 → 기계 → 앞쪽 순서로 그림
- const W0=g.weapon,wx=X+28*k,wl=26*k,wh=21*k+h*.5,wt=-12*k+wh,wc='part'+(o.hot==='weapon'?' hot':'')+(o.fresh==='weapon'?' drop':'')
- const body={laser:'hull',scatter:'gun',missile:'turret',homing:'gen'}[W0],near=(x,z,l,q,c)=>face(wx+x*k,-12*k+z*wh,l*k,q*wh,23*k,c)
- const barrel=y=>({laser:box(wx+wl,y,-4*k,26*k,5*k,5*k,'fire')+box(wx+wl,y-1.5*k,-5.5*k,8*k,8*k,8*k,'dark'),scatter:[-9,-1,7].map(z=>box(wx+wl,y-1*k,z*k,11*k,6*k,6*k,'dark')).join(''),missile:'',homing:box(wx+wl,y-1*k,-5*k,9*k,8*k,9*k,'dark')+box(wx+wl+9*k,y+1*k,-3*k,3*k,4*k,5*k,'fire')})[W0]
- const top=({laser:box(wx+5*k,-4*k,wt,18*k,8*k,5*k,'fire'),scatter:[-15,-4,7].map(y=>box(wx+4*k,y*k,wt,26*k,8*k,6*k,'dark')).join(''),missile:[-19,-6,7].map(y=>box(wx+3*k,y*k,wt,20*k,11*k,9*k,'hull')+box(wx+23*k,(y+2)*k,wt+2*k,9*k,7*k,5*k,'f_racer')).join(''),homing:box(wx+5*k,-11*k,wt,16*k,22*k,6*k,'dark')+box(wx+8*k,-7*k,wt+6*k,10*k,14*k,8*k,'fire')})[W0]
- const mark={laser:near(4,.3,18,.12,'#7ff6ff')+near(4,.6,18,.12,'#7ff6ff'),scatter:[4,11,18].map(x=>near(x,.25,4,.5,'#1c110c')).join(''),missile:[4,11,18].map(x=>near(x,.2,5,.25,'#ffb057')+near(x,.55,5,.25,'#ffb057')).join(''),homing:near(6,.25,14,.5,'#1b1d3a')+near(10,.4,6,.2,'#7ff6ff')}[W0]
- group(barrel(-20*k)+box(wx,-23*k,-12*k,wl,46*k,wh,body)+mark+top,wc,'w:0')
- // 보호막 기계: 꺼짐이면 어두움. 단계가 오를수록 고리가 늘고 길어짐
- const on=shieldOf(g).hits>0,lv=g.shieldLv,c=on?{none:'fire',light:'fire',guard:'f_agile',heavy:'f_master',burst:'f_racer'}[g.shield]:'dark'
- let m=box(X+54*k,-9*k,-10*k,8*k,18*k,16*k,'hull')
- for(let i=0;i<=lv;i++){const x=X+(62+i*6)*k,r=(8-i*.7)*k;m+=box(x,-3*k,-5*k,3*k,6*k,6*k,'dark')+box(x+3*k,-r,-2*k-r,3*k,r*2,r*2,c)}
- m+=box(X+(68+lv*6)*k,-2.5*k,-4.5*k,6*k,5*k,5*k,on?'fire':'dark')
- group(m,'part'+(o.hot==='shield'?' hot':'')+(o.fresh==='shield'?' clank':''),'h:0')
- const front=barrel(15*k);if(front)group(front,wc,'w:0')
- const shield=shieldOf(g).hits?`<ellipse cx="${W/2}" cy="${H/2}" rx="${long*.5+105*k}" ry="${46+len*4+decks*17}" transform="rotate(9 ${W/2} ${H/2})" fill="none" stroke="#7ff6ff" stroke-width="${o.hot==='shield'?2.5:1.2}" stroke-dasharray="14 6" opacity="${o.hot==='shield'?.9:.45}" pointer-events="none"/>`:''
- // 작은 배는 당겨서, 큰 배는 물러서서 봄(그래도 커지는 것은 보임)
- const zoom=1.4-.31*(len-3)/5-.23*(decks-1)/2,w=W/zoom,h2=H/zoom
- return `<svg class="ship" viewBox="${(W-w)/2} ${(H-h2)/2} ${w} ${h2}">${out}${shield}</svg>`
+// 회색 더미 전함 3D (WebGL, 외부 도구 없음). 끌면 360도 회전, 휠 = 가까이/멀리. 언리얼에서는 덩어리만 진짜 모형으로 바꾸면 됨
+// 좌표: x = 앞(머리 쪽 +), y = 오른쪽 옆구리 +, z = 위. 칸 이름: 옆 's:층:마디:면'(0 = 오른쪽, 1 = 왼쪽), 위 't:마디', 엔진 'e:번호', 무기 'w:0', 보호막 기계 'h:0'
+const TONE={hull:'#5b7e92',hull2:'#456577',dark:'#263a48',black:'#0a141c',hangar:'#3f7db0',cabin:'#b08a3c',cell:'#35907f',turret:'#b0624a',gen:'#7276c8',cooler:'#93adb9',gun:'#8a6a52',
+ cyan:'#7ff6ff',orange:'#ffb057',green:'#7dffb0',violet:'#cf9bff',warm:'#ffe9a8',red:'#e0452f',white:'#f2f7f9'}
+const ENGINE_LONG={std:1,racer:1.45,agile:.72,master:1.25},ENGINE_FIRE={std:'cyan',racer:'orange',agile:'green',master:'violet'}
+const ENGINE_ROWS=[[],[1],[2],[3],[2,2],[2,1,2],[3,3],[2,3,2],[3,2,3],[3,3,3],[3,4,3],[4,3,4],[4,4,4]]   // 아래 줄부터. 5개면 네 귀퉁이 + 가운데
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255)
+// ── 배 만들기: 덩어리 목록 ──
+function buildShip(g){
+ const {len,decks,parts}=g.frame,L=46,D=34,long=len*L,k=.72+len*.05+(decks-1)*.1,A=[];let slot='',ghost=false
+ const box=(x,y,z,l,w,h,c,o)=>A.push({t:'box',x,y,z,l,w,h,c,slot,ghost,...o})                       // o.f = 앞면 줄임, o.e = 빛남
+ const cyl=(x,y,z,l,r,c,o)=>A.push({t:'cyl',x,y,z,l,r,r2:r,c,slot,ghost,...o})                       // 앞뒤로 누운 통, y·z = 가운데
+ const can=(x,y,z,h,r,c,o)=>A.push({t:'can',x,y,z,h,r,r2:r,c,slot,ghost,...o})                       // 세운 통, x·y = 가운데
+ const E={e:1}
+ // 엔진: 새로 산 것이 가운데로 가게 먼 자리부터 채움
+ const rows=ENGINE_ROWS[g.engines.length],ps=(g.engines.length>9?20:g.engines.length>4?23:26)*k,gap=ps+4,mid=(decks-1)*D/2,spots=[]
+ rows.forEach((c,r)=>{for(let i=0;i<c;i++)spots.push({y:(i-(c-1)/2)*gap,z:mid+(r-(rows.length-1)/2)*gap})})
+ spots.sort((a,b)=>Math.hypot(b.y,b.z-mid)-Math.hypot(a.y,a.z-mid)||b.y-a.y)
+ g.engines.forEach((e,i)=>{const {y,z}=spots[i],l=50*k*ENGINE_LONG[e],r=ps/2,f=ENGINE_FIRE[e];slot='e:'+i
+  cyl(-l-14,y,z,l,r*.92,'hull',{r2:r*.8});cyl(-l*.5-14,y,z,l*.16,r,'dark');cyl(-l-22,y,z,9,r*.95,'dark',{r2:r*.62});cyl(-l-23,y,z,2,r*.72,f,E);cyl(-l-40,y,z,17,r*.12,f,{r2:r*.6,e:1})
+  for(const s of [-1,1])box(-l*.95-14,y+s*r*.8-1.5,z-1.5,l*.4,3,3,f,E)})
+ slot=''
+ const wide=Math.max(60*k,Math.max(...rows)*gap),tall=Math.max(24*k+(decks-1)*D,rows.length*gap);box(-14,-wide/2,mid-tall/2,14,wide,tall,'dark');box(-6,-wide*.4,mid-tall*.4,7,wide*.8,tall*.8,'hull2')
+ // 프레임(뼈대)과 칸
+ const bays=Object.keys(parts).filter(s=>parts[s]==='hangar').sort(slotOrder)
+ for(let n=0;n<len;n++){const x=(len-1-n)*L
+  for(let d=0;d<decks;d++){const z=d*D;slot=''
+   box(x,-5,z-4,L,10,9,'hull2');for(const y of [-11,8])for(const q of [-10,12])box(x,y,z+q,L,3,3,'hull');box(x-1.5,-12,z-11,4,24,27,'dark')
+   for(const side of [0,1]){slot=`s:${d}:${n}:${side}`;const kind=parts[slot],s=side?-1:1,Y=(a,w)=>s>0?a:-a-w,bx=(x0,a,z0,l,w,h,c,o)=>box(x+x0,Y(a,w),z+z0,l,w,h,c,o)
+    if(!kind){ghost=true;bx(4,13,-14,L-8,26,26,'cyan');ghost=false;continue}
+    if(kind==='hangar'){bx(3,12,-15,40,3,28,kind);bx(3,12,-15,40,28,3,kind);bx(3,12,10,40,28,3,kind);bx(3,12,-15,4,28,28,kind);bx(39,12,-15,4,28,28,kind);bx(8,39.2,8,30,1,1.5,'cyan',E)
+     const v=g.fleet[1+bays.indexOf(slot)]
+     if(v==='miner'){bx(12,18,-6,20,16,9,'red');bx(29,22,-4,6,8,6,'dark');for(const q of [13,27])for(const p of [17,31])bx(q,p,-12,3,3,7,'dark')}
+     if(v==='fighter'){bx(10,24,-5,26,5,5,'cyan',{f:.3});bx(13,16,-4,9,21,2,'hull')}
+     if(v==='scout'){bx(12,21,-5,20,10,6,'white',{f:.4});bx(17,25,1,3,3,6,'cyan',E)}}
+    if(kind==='cabin'){bx(3,12,-15,40,27,28,kind);bx(6,15,13,34,20,3,'dark');for(let r=0;r<2;r++)for(let c=0;c<4;c++)bx(7+c*8.5,38.6,-9+r*11,5.5,1,6,'warm',E)}
+    if(kind==='cell'){bx(3,12,-15,40,24,28,'dark');bx(3,12,-15,40,27,4,kind);bx(3,12,9,40,27,4,kind);for(let c=0;c<3;c++)can(x+11+c*12,s*34,z-11,20,4.5,'green',E)}}}
+  slot='t:'+n;const z=(decks-1)*D+15,kind=parts[slot]
+  if(!kind){ghost=true;box(x+6,-13,z,L-12,26,12,'cyan');ghost=false}
+  else if(kind==='turret'){can(x+20,0,z,5,14,'dark');box(x+9,-11,z+5,22,22,10,kind,{f:.7});for(const y of [-6,6])cyl(x+30,y,z+10,24,2.2,'gun')}
+  else if(kind==='gen'){can(x+23,0,z,6,17,'dark');can(x+23,0,z+6,9,14,kind,{r2:10});can(x+23,0,z+15,7,10,kind,{r2:4});can(x+23,0,z+22,13,2,'cyan',E)}
+  else{box(x+6,-15,z,34,30,6,'dark');for(let c=0;c<6;c++)box(x+8+c*5.4,-14,z+6,2.6,28,12,kind)}
+  slot='';if(kind)box(x+3,-12,z-1,L-6,24,1.5,'dark')}
+ // 앞머리: 첫 상자 = 함교, 두 번째 = 무기, 코끝 = 보호막 기계
+ slot='';const X=long,h=(decks-1)*D*.75
+ box(X,-32*k,-14*k,28*k,64*k,28*k+h,'hull',{f:.86});box(X+3*k,-14*k,13*k+h,19*k,28*k,10*k,'hull2',{f:.7});box(X+20*k,-9*k,16*k+h,3*k,18*k,4*k,'cyan',E);for(const s of [-1,1])box(X+4*k,s*31*k-1,2*k,16*k,2,2*k,'cyan',E)
+ slot='w:0';const W=g.weapon,wx=X+28*k,wl=26*k,wh=21*k+h*.5,wt=-12*k+wh,wc={laser:'hull2',scatter:'gun',missile:'turret',homing:'gen'}[W]
+ box(wx,-23*k,-12*k,wl,46*k,wh,wc,{f:.88})
+ if(W==='laser'){for(const s of [-1,1]){cyl(wx+8*k,s*25*k,-2*k,26*k,4*k,'dark');cyl(wx+34*k,s*25*k,-2*k,24*k,2.2*k,'cyan',E)}box(wx+5*k,-4*k,wt,18*k,8*k,4*k,'cyan',E)}
+ if(W==='scatter')for(const s of [-1,1])for(let i=0;i<3;i++)cyl(wx+10*k,s*(24+(i%2)*4)*k,(-8+i*7)*k,26*k,3*k,'dark')
+ if(W==='missile')for(const y of [-14,0,14]){box(wx+2*k,(y-6)*k,wt,20*k,12*k,10*k,'hull2');cyl(wx+20*k,y*k,wt+5*k,9*k,4*k,'orange',{r2:.5,e:1})}
+ if(W==='homing'){can(wx+13*k,0,wt,6*k,12*k,'dark');can(wx+13*k,0,wt+6*k,8*k,8*k,'violet',{r2:3*k,e:1});for(const s of [-1,1]){cyl(wx+16*k,s*24*k,-2*k,16*k,5*k,'dark');cyl(wx+32*k,s*24*k,-2*k,4*k,3*k,'violet',E)}}
+ slot='h:0';const on=shieldOf(g).hits>0,lv=g.shieldLv,sc=on?{none:'cyan',light:'cyan',guard:'green',heavy:'violet',burst:'orange'}[g.shield]:'dark',nx=X+54*k
+ cyl(nx,0,-2*k,8*k,11*k,'hull2',{r2:8*k});cyl(nx+8*k,0,-2*k,(10+lv*6)*k,3*k,'dark')
+ for(let i=0;i<=lv;i++)cyl(nx+(10+i*6)*k,0,-2*k,3*k,(10-i*.9)*k,sc,on?E:{})
+ cyl(nx+(18+lv*6)*k,0,-2*k,6*k,4*k,on?sc:'dark',{r2:.6*k,...(on?E:{})})
+ const x0=-70*k,x1=nx+(24+lv*6)*k
+ return{items:A,box:{x0,x1,zc:mid,size:x1-x0,tall:tall+30},shield:on?TONE[sc]:null}
+}
+// ── 화면에 그리기 ──
+function shipScene(cv,on){
+ const gl=cv.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:false});if(!gl)return null
+ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram()
+ gl.attachShader(pr,sh(gl.VERTEX_SHADER,`attribute vec3 p,n;attribute vec4 c;attribute float e;uniform vec3 eye,r,u,d,off;uniform vec2 f;varying vec4 v;uniform float flash;
+ void main(){vec3 q=p+off-eye;float w=-dot(q,d);float l=.38+.42*max(0.,dot(n,normalize(d+u*.9-r*.5)))+.22*max(0.,n.z);v=vec4(mix(c.rgb*l,c.rgb,e)+flash,c.a);gl_Position=vec4(dot(q,r)*f.x,dot(q,u)*f.y,(w*4040.-320000.)/3960.,w);}`))
+ gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec4 v;void main(){gl_FragColor=v;}'));gl.linkProgram(pr);gl.useProgram(pr)
+ const U={};for(const k of ['eye','r','u','d','off','f','flash'])U[k]=gl.getUniformLocation(pr,k);const at=['p','n','c','e'].map(k=>gl.getAttribLocation(pr,k))
+ const buf=Array.from({length:7},()=>({b:gl.createBuffer(),n:0}))   // 0 덩어리 1 모서리 2·3 새로 붙는 것 4 빈칸 면 5 빈칸 선·보호막 6 가리킨 것
+ const cam=shipScene.cam||(shipScene.cam={yaw:.55,pitch:.38,zoom:1,spin:true});let S=null,fresh='',t0=0,hover=null,raf=0,last=0
+ const fill=(i,a)=>{gl.bindBuffer(gl.ARRAY_BUFFER,buf[i].b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.DYNAMIC_DRAW);buf[i].n=a.length/11}
+ // 덩어리 하나를 면(tri)과 모서리(line)로
+ const cross=(a,b,c)=>{const u=[0,1,2].map(i=>b[i]-a[i]),v=[0,1,2].map(i=>c[i]-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1;return n.map(x=>x/l)}
+ function mesh(q,T,G,col,lc){
+  let rings
+  if(q.t==='box'){const f=q.f||1,yc=q.y+q.w/2,zc=q.z,sq=(x,s)=>[[x,yc-q.w/2*s,zc],[x,yc+q.w/2*s,zc],[x,yc+q.w/2*s,zc+q.h*s],[x,yc-q.w/2*s,zc+q.h*s]];rings=[sq(q.x,1),sq(q.x+q.l,f)]}
+  else{const N=14,R=(r,s)=>Array.from({length:N},(_,i)=>{const a=i/N*Math.PI*2,c=Math.cos(a)*r,d=Math.sin(a)*r;return q.t==='cyl'?[q.x+s*q.l,q.y+c,q.z+d]:[q.x+c,q.y+d,q.z+s*q.h]});rings=[R(q.r,0),R(q.r2,1)]}
+  const [a,b]=rings,N=a.length,C=[0,1,2].map(i=>(a.reduce((s,p)=>s+p[i],0)+b.reduce((s,p)=>s+p[i],0))/(2*N)),e=q.e?1:0
+  const tri=(p,s,t)=>{let n=cross(p,s,t);if(n[0]*(p[0]-C[0])+n[1]*(p[1]-C[1])+n[2]*(p[2]-C[2])<0)n=n.map(x=>-x);for(const v of [p,s,t])T.push(...v,...n,...col,e)}
+  for(let i=0;i<N;i++){const j=(i+1)%N;tri(a[i],a[j],b[j]);tri(a[i],b[j],b[i]);if(i&&i<N-1){tri(a[0],a[i],a[i+1]);tri(b[0],b[i],b[i+1])}
+   if(lc&&(q.t==='box'||lc[3]>.9)){const ln=(p,s)=>{for(const v of [p,s])G.push(...v,0,0,1,...lc,1)};ln(a[i],a[j]);ln(b[i],b[j]);if(q.t==='box')ln(a[i],b[i])}}
+ }
+ const inFresh=q=>fresh&&(q.slot===fresh||fresh==='weapon'&&q.slot==='w:0'||fresh==='shield'&&q.slot==='h:0'||fresh==='deck'&&(q.slot[0]==='t'||q.slot.startsWith(`s:${S.decks-1}:`))||fresh==='len'&&q.slot[0]==='e')
+ function set(g,sel,fr){
+  S={...buildShip(g),decks:g.frame.decks};fresh=fr||'';if(fresh)t0=performance.now();const B=Array.from({length:6},()=>[])
+  for(const q of S.items){const s=q.slot&&q.slot===sel
+   if(q.ghost){mesh(q,B[4],B[5],[...(s?[1,.7,.34]:[.16,.81,.96]),s?.4:.13],s?[1,.83,.42,1]:[.35,.87,1,.55]);continue}
+   const f=inFresh(q)?2:0;mesh(q,B[f],B[f+1],[...rgb(TONE[q.c]),1],s?[1,.83,.42,1]:[.03,.08,.11,.9])}
+  // 보호막: 배를 감싸는 줄 그물
+  if(S.shield){const {x0,x1,zc,size,tall}=S.box,c=[...rgb(S.shield),.3],R=[size/2+26,78+tall*.12,tall/2+34],P=(a,b)=>[(x0+x1)/2+Math.cos(a)*Math.cos(b)*R[0],Math.sin(a)*Math.cos(b)*R[1],zc+Math.sin(b)*R[2]],ln=(p,s)=>{for(const v of [p,s])B[5].push(...v,0,0,1,...c,1)}
+   for(let i=0;i<48;i++){const a=i/24*Math.PI,b=(i+1)/24*Math.PI;for(const q of [-.7,0,.7])ln(P(a,q),P(b,q));if(i<24)for(let m=0;m<4;m++)ln(P(m*Math.PI/4,a),P(m*Math.PI/4,b))}}
+  B.forEach((a,i)=>fill(i,a));hover=null;fill(6,[]);render();if(fresh)kick()
+ }
+ const view=()=>{const {yaw:y,pitch:p}=cam,b=S.box,dist=1.36*(b.size*.95+110)/cam.zoom,d=[Math.sin(y)*Math.cos(p),Math.cos(y)*Math.cos(p),Math.sin(p)],c=[(b.x0+b.x1)/2,0,b.zc],w=cv.clientWidth||816,h=cv.clientHeight||240,f=1/Math.tan(8*Math.PI/180)
+  return{d,r:[Math.cos(y),-Math.sin(y),0],u:[-Math.sin(p)*Math.sin(y),-Math.sin(p)*Math.cos(y),Math.cos(p)],eye:c.map((v,i)=>v+d[i]*dist),f:[f*h/w,f]}}
+ function render(){
+  if(!S)return;const w=Math.round((cv.clientWidth||816)*2),h=Math.round((cv.clientHeight||240)*2);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  const V=view(),q=fresh?Math.min(1,(performance.now()-t0)/600):1
+  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+  for(const k of ['eye','r','u','d'])gl.uniform3fv(U[k],V[k]);gl.uniform2fv(U.f,V.f)
+  const go=(i,mode,off=[0,0,0],fl=0)=>{if(!buf[i].n)return;gl.bindBuffer(gl.ARRAY_BUFFER,buf[i].b);[3,3,4,1].reduce((o,n,j)=>{gl.enableVertexAttribArray(at[j]);gl.vertexAttribPointer(at[j],n,gl.FLOAT,false,44,o*4);return o+n},0);gl.uniform3fv(U.off,off);gl.uniform1f(U.flash,fl);gl.drawArrays(mode,0,buf[i].n)}
+  // 새 부품은 바깥에서 날아와 철컥 붙고 번쩍임
+  const m=q<.7?(1-q/.7)**2*110:0,fl=q>.68&&q<1?(1-q)*2.2:0,o=fresh[0]==='e'||fresh==='len'?[-m,0,0]:fresh==='shield'||fresh==='weapon'?[m,0,0]:fresh[0]==='s'&&fresh[1]===':'?[0,(fresh.endsWith('1')?-m:m),0]:[0,0,m]
+  gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);go(0,gl.TRIANGLES);go(2,gl.TRIANGLES,o,fl);gl.disable(gl.POLYGON_OFFSET_FILL)
+  go(1,gl.LINES);go(3,gl.LINES,o);gl.depthMask(false);go(4,gl.TRIANGLES);go(5,gl.LINES);go(6,gl.LINES);gl.depthMask(true)
+  if(q>=1)fresh=''
+ }
+ function kick(){if(!raf){last=performance.now();raf=requestAnimationFrame(tick)}}
+ function tick(t){raf=0;const dt=Math.min(.05,(t-last)/1000);last=t;if(cam.spin)cam.yaw+=dt*.25;render();if(cam.spin||fresh)raf=requestAnimationFrame(tick)}
+ // 화면의 한 점에서 가장 가까운 칸 찾기
+ function pick(px,py){
+  const b=cv.getBoundingClientRect(),V=view(),nx=((px-b.left)/b.width*2-1)/V.f[0],ny=(1-(py-b.top)/b.height*2)/V.f[1],D=[0,1,2].map(i=>-V.d[i]+V.r[i]*nx+V.u[i]*ny);let best=null,bt=1e9
+  for(const q of S.items){let lo,hi
+   if(q.t==='box'){lo=[q.x,q.y,q.z];hi=[q.x+q.l,q.y+q.w,q.z+q.h]}else{const r=Math.max(q.r,q.r2);if(q.t==='cyl'){lo=[q.x,q.y-r,q.z-r];hi=[q.x+q.l,q.y+r,q.z+r]}else{lo=[q.x-r,q.y-r,q.z];hi=[q.x+r,q.y+r,q.z+q.h]}}
+   let a=0,c=1e9;for(let i=0;i<3;i++){const p=(lo[i]-V.eye[i])/D[i],s=(hi[i]-V.eye[i])/D[i];a=Math.max(a,Math.min(p,s));c=Math.min(c,Math.max(p,s))}
+   if(a<=c&&a<bt){bt=a;best=q.slot}}
+  return best||null
+ }
+ function point(s){if(s===hover)return;hover=s;const T=[],G=[];if(s)for(const q of S.items)if(q.slot===s)mesh(q,T,G,[1,1,1,1],[1,1,1,.95]);fill(6,G);render()}
+ // 끌기 = 회전, 짧게 누르기 = 고르기, 두 손가락·휠 = 가까이/멀리
+ const P=new Map();let moved=0,pinch=0
+ cv.onpointerdown=e=>{cam.spin=false;P.set(e.pointerId,[e.clientX,e.clientY]);moved=0;pinch=0;try{cv.setPointerCapture(e.pointerId)}catch{}}
+ cv.onpointermove=e=>{const o=P.get(e.pointerId);if(!o){on.hover(pick(e.clientX,e.clientY),e);return}
+  const dx=e.clientX-o[0],dy=e.clientY-o[1];P.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy)
+  if(P.size>1){const [a,b]=[...P.values()],l=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(l/pinch);pinch=l;return}
+  if(moved>5){cam.yaw-=dx*.0095;cam.pitch=Math.max(-1.45,Math.min(1.45,cam.pitch+dy*.0095));on.hover(null,e);render()}}
+ cv.onpointerup=e=>{const had=P.delete(e.pointerId);if(had&&moved<=5){const s=pick(e.clientX,e.clientY);if(s)on.pick(s)}}
+ cv.onpointercancel=e=>P.delete(e.pointerId);cv.onpointerleave=e=>{if(!P.size)on.hover(null,e)}
+ const zoom=r=>{cam.zoom=Math.max(.7,Math.min(2.6,cam.zoom*r));render()}
+ cv.onwheel=e=>{e.preventDefault();cam.spin=false;zoom(Math.exp(-e.deltaY*.0012))}
+ addEventListener('resize',render);if(matchMedia('(prefers-reduced-motion: reduce)').matches)cam.spin=false
+ return{set,point,pick,cam,render,kick,get scene(){return S}}
 }
