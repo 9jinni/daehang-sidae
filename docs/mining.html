@@ -71,7 +71,8 @@ $('title').textContent='GROUND RADAR · '+K.name+(EASY.tag?' · '+EASY.tag:'')
 // ── 함선 에너지(정제실 power) ──
 const save=JSON.parse(localStorage.voyage1||'{}'),pending=JSON.parse(localStorage.capturePending||'{"energy":0,"metals":[]}')
 const shipPower=v=>v.ev?v.power||0:Math.max(500,v.power||0)   // 처음 500, 최대 1000
-const LAUNCH=50   // 채굴선 한 번 다녀오는 값
+// 채굴 한 번의 기본 에너지 = 함선 30 + 채굴선 한 대마다 50. 처음엔 채굴선 1대(voyage1.miners)
+const SHIP_E=30,MINER_E=50,LAUNCH=SHIP_E+MINER_E*Math.max(1,save.miners||1)
 let energy=Math.max(0,shipPower(save)-pending.energy),used=0
 const BITE_E=40
 function spend(n){const v=Math.min(energy,n);energy-=v;used+=v}
