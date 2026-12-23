@@ -68,7 +68,14 @@ const enginePrice=(g,k)=>ENGINES[k].price*Math.max(1,g.engines.length-1)
 // 엔진 전체 힘: 2개가 보통. 하나 더 붙을 때마다 속도 +4%, 선회 +7%. 덩치는 속도를 절반만큼, 선회는 그대로 깎음
 function engineOf(g){
  const n=g.engines.length,avg=k=>g.engines.reduce((s,e)=>s+ENGINES[e][k],0)/n,w=shipWeight(g)
- return{speed:avg('speed')*(1+.04*(n-2))/(1+(w-1)*.5),turn:avg('turn')*(1+.07*(n-2))/w,fuel:avg('fuel')*w}
+ return{speed:avg('speed')*(1+.04*(n-2))/(1+(w-1)*.5),turn:avg('turn')*(1+.07*(n-2))/w,fuel:avg('fuel')*w*(1+.03*(n-2))}
+}
+// 속도와 배터리 효율: 같은 거리를 가도 빨리 날수록 많이 먹음. 속도 1 = 1배, 0.5 = 0.63배, 1.4 = 1.48배
+const speedCost=s=>.5+.5*s*s
+// 별 하나까지(보통 45칸) 전속력으로 갈 때: 드는 에너지, 걸리는 시간(초), 가득 찬 배터리로 갈 수 있는 횟수
+function starTrip(g){
+ const E=engineOf(g),use=45*E.fuel*(g.crew.includes('pilot')?.85:1)*speedCost(E.speed)
+ return{use,sec:45/(1.6*E.speed),max:maxPower({gear:g}),trips:maxPower({gear:g})/use}
 }
 // 보호막 물건 + 위에 붙인 보호막 장치. 보호막 물건이 없어도 장치만으로 14초짜리 보호막이 생김
 function shieldOf(g){const s=SHIELDS[g.shield],n=partCount(g,'gen');return{...s,hits:s.hits+n*PARTS.gen.hits,need:s.need+n*PARTS.gen.need,sec:s.sec||(n?14:0)}}

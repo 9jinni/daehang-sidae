@@ -28,7 +28,7 @@ text{fill:#cefbff;font:18px monospace;letter-spacing:2px}
 {const q=new URLSearchParams(location.search),keys=['voyage1','capturePending','mineLevel'];try{
  if(q.has('new')&&!sessionStorage.newGame){const old={};for(const k of keys)if(localStorage[k]!=null)old[k]=localStorage[k];if(old.voyage1&&!localStorage.oldSave)localStorage.oldSave=JSON.stringify(old);keys.forEach(k=>localStorage.removeItem(k));sessionStorage.newGame=1}
  if(q.has('old')&&localStorage.oldSave){keys.forEach(k=>localStorage.removeItem(k));Object.assign(localStorage,JSON.parse(localStorage.oldSave));localStorage.removeItem('oldSave');sessionStorage.removeItem('newGame')}}catch{}}
-</script><script src="ship-data.js?v=3"></script><main><canvas id="sky"></canvas><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
+</script><script src="ship-data.js?v=4"></script><main><canvas id="sky"></canvas><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
 <a id="cargo" href="salvage-board.html"><span>MINE</span></a>
 <script>// 채굴선이 싣고 온 광석이 있으면 버튼을 UNLOAD(내리기)로 바꾸고 반짝임
 addEventListener("pageshow",()=>{let n=0;try{n=JSON.parse(localStorage.capturePending||"{}").cargo?.length||0}catch{}
@@ -64,9 +64,15 @@ function statusLight(){
  ship.firstElementChild.textContent=n?'⚠ REPAIR '+n:'REPAIR'
 }
 // 함선 에너지 = 저장된 에너지 - 아직 안 빠진 채굴 사용량. 100 밑이면 빨강
-// 이동 에너지: 난 거리 1마다 1(별까지 연습 약 25, 본게임 약 45~55). 쓴 만큼 capturePending.energy에 쌓고 분류·정제 화면이 저장에서 뺌
+// 이동 에너지: 난 거리 1마다 1 × 엔진 연료 × speedCost(빨리 날수록 비쌈. 별까지 연습 약 25, 본게임 약 45~55). 쓴 만큼 capturePending.energy에 쌓고 분류·정제 화면이 저장에서 뺌
 let flown=0,fuelLeft=500
 function burnFuel(dist){flown+=dist;if(flown<1)return;const n=Math.floor(flown);flown%=1;useEnergy(n)}
+// 지금 속도에서 1초에 드는 에너지. 초록 = 아끼는 중, 주황 = 많이 먹는 중
+let useKey=''
+function useMeter(){
+ const c=speedCost(ship.speed),n=(ship.speed*1.6*FUEL*c).toFixed(1),k=ship.speed<.05?'STOPPED':'-'+n+' / s '+(c<.8?'SAVING':c>1.15?'HUNGRY':'')
+ if(k===useKey)return;useKey=k;const m=document.querySelector('#use');if(m){m.textContent=k;m.style.color=c<.8?'#7dffb0':c>1.15?'#ffb057':'#cefbff'}
+}
 function useEnergy(want){
  const n=Math.min(want,fuelLeft)
  if(n>0){const p=JSON.parse(localStorage.capturePending||'{"energy":0,"metals":[]}');p.energy=(p.energy||0)+n;localStorage.capturePending=JSON.stringify(p);fuelGauge()
@@ -395,7 +401,7 @@ mainEl.insertAdjacentHTML('beforeend',`
 <div class="hud" id="sub"></div>
 <div class="hud" id="comm"><div class="face"><iframe id="reinaFeed" tabindex="-1" title="Reina radio"></iframe></div><div class="side"><span><i class="ic i4"></i>REINA<br>RADIO</span><div class="wave">${[1,2,3,4,5,6].map(n=>`<i style="animation-delay:-${n*.13}s"></i>`).join('')}</div></div></div>
 <div class="hud" id="thrust"><div class="ring"></div><b>0</b><small><i class="ic i2"></i>LIGHT SPEED</small><small style="margin-top:.2cqw" id="alt">ALT 0</small></div>
-<div class="hud" id="fuel"><small>⚡ ENERGY</small><i><u></u></i><b></b></div>
+<div class="hud" id="fuel"><small>⚡ ENERGY</small><i><u></u></i><b></b><small id="use"></small></div>
 <div class="hud" id="weapon"><i class="ic i3"></i>${GUN.name}<div class="heat"><i></i></div><span id="wstate">READY</span><br>HITS <b id="score">0</b></div>`)
 mainEl.append(map)   // 지도는 HUD 위에
 const $h=id=>document.getElementById(id)
@@ -490,7 +496,8 @@ function fly(now){
  const wantPitch=-my
  ship.pitch+=(wantPitch-ship.pitch)*Math.min(1,4*dt)
  if(!fuelLeft)ship.speed=Math.min(ship.speed,Math.max(.6,ship.speed-.8*dt))   // 에너지 0 = 느리게만(0.6). 별까지는 갈 수 있음
- burnFuel(ship.speed*1.6*dt*FUEL)
+ burnFuel(ship.speed*1.6*dt*FUEL*speedCost(ship.speed))
+ useMeter()
  const move=ship.speed*1.6*dt, yaw=ship.turn*.9*ENG.turn*dt, pitchRate=ship.pitch*.7*ENG.turn*dt
  heading+=yaw;elevation+=pitchRate
  // 우주선이 돈 만큼 주변 물체(먼지·소행성)를 반대로 돌림: 거리와 상관없이 하늘과 같은 각도
