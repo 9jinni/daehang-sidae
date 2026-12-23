@@ -65,8 +65,8 @@ function shipScene(cv,on){
  void main(){vec3 q=p+off-eye;float w=-dot(q,d);float l=.38+.42*max(0.,dot(n,normalize(d+u*.9-r*.5)))+.22*max(0.,n.z);v=vec4(mix(c.rgb*l,c.rgb,e)+flash,c.a);gl_Position=vec4(dot(q,r)*f.x,dot(q,u)*f.y,(w*4040.-320000.)/3960.,w);}`))
  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec4 v;void main(){gl_FragColor=v;}'));gl.linkProgram(pr);gl.useProgram(pr)
  const U={};for(const k of ['eye','r','u','d','off','f','flash'])U[k]=gl.getUniformLocation(pr,k);const at=['p','n','c','e'].map(k=>gl.getAttribLocation(pr,k))
- const buf=Array.from({length:8},()=>({b:gl.createBuffer(),n:0}))   // 0 덩어리 1 모서리 2·3 새로 붙는 것 4 빈칸 면 5 빈칸 선·보호막 6·7 가리킨 것(선·면)
- const cam=shipScene.cam||(shipScene.cam={yaw:.55,pitch:.38,zoom:1,spin:true});let S=null,fresh='',t0=0,hover=null,raf=0,last=0
+ const buf=Array.from({length:10},()=>({b:gl.createBuffer(),n:0}))   // 0 덩어리 1 모서리 2·3 새로 붙는 것 4 빈칸 면 5 빈칸 선·보호막 6·7 가리킨 것(선·면) 8·9 끌고 있는 부품
+ const cam=shipScene.cam||(shipScene.cam={yaw:.55,pitch:.38,zoom:1,spin:true});let S=null,G0=null,sel0=null,lift='',liftOff=[0,0,0],fresh='',t0=0,hover=null,raf=0,last=0
  const fill=(i,a)=>{gl.bindBuffer(gl.ARRAY_BUFFER,buf[i].b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.DYNAMIC_DRAW);buf[i].n=a.length/11}
  // 덩어리 하나를 면(tri)과 모서리(line)로
  const cross=(a,b,c)=>{const u=[0,1,2].map(i=>b[i]-a[i]),v=[0,1,2].map(i=>c[i]-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1;return n.map(x=>x/l)}
@@ -81,10 +81,10 @@ function shipScene(cv,on){
  }
  const inFresh=q=>fresh&&(q.slot===fresh||fresh==='weapon'&&q.slot==='w:0'||fresh==='shield'&&q.slot==='h:0'||fresh==='deck'&&(q.slot[0]==='t'||q.slot.startsWith(`s:${S.decks-1}:`))||fresh==='len'&&q.slot[0]==='e')
  function set(g,sel,fr){
-  S={...buildShip(g),decks:g.frame.decks};fresh=fr||'';if(fresh)t0=performance.now();const B=Array.from({length:6},()=>[])
+  G0=g;sel0=sel;S={...buildShip(g),decks:g.frame.decks};fresh=fr||'';if(fresh)t0=performance.now();const B=Array.from({length:10},()=>[])
   for(const q of S.items){const s=q.slot&&q.slot===sel
    if(q.ghost){mesh(q,B[4],B[5],[...(s?[1,.7,.34]:[.16,.81,.96]),s?.4:.13],s?[1,.83,.42,1]:[.35,.87,1,.55]);continue}
-   const f=inFresh(q)?2:0;mesh(q,B[f],B[f+1],[...rgb(TONE[q.c]),1],s?[1,.83,.42,1]:[.03,.08,.11,.9])}
+   const f=lift&&q.slot===lift?8:inFresh(q)?2:0;mesh(q,B[f],B[f+1],[...rgb(TONE[q.c]),1],s?[1,.83,.42,1]:[.03,.08,.11,.9])}
   // 보호막: 배를 감싸는 줄 그물
   if(S.shield){const {x0,x1,zc,size,tall}=S.box,c=[...rgb(S.shield),.3],R=[size/2+26,78+tall*.12,tall/2+34],P=(a,b)=>[(x0+x1)/2+Math.cos(a)*Math.cos(b)*R[0],Math.sin(a)*Math.cos(b)*R[1],zc+Math.sin(b)*R[2]],ln=(p,s)=>{for(const v of [p,s])B[5].push(...v,0,0,1,...c,1)}
    for(let i=0;i<48;i++){const a=i/24*Math.PI,b=(i+1)/24*Math.PI;for(const q of [-.7,0,.7])ln(P(a,q),P(b,q));if(i<24)for(let m=0;m<4;m++)ln(P(m*Math.PI/4,a),P(m*Math.PI/4,b))}}
@@ -101,30 +101,35 @@ function shipScene(cv,on){
   // 새 부품은 바깥에서 날아와 철컥 붙고 번쩍임
   const m=q<.7?(1-q/.7)**2*110:0,fl=q>.68&&q<1?(1-q)*2.2:0,o=fresh[0]==='e'||fresh==='len'?[-m,0,0]:fresh==='shield'||fresh==='weapon'?[m,0,0]:fresh[0]==='s'&&fresh[1]===':'?[0,(fresh.endsWith('1')?-m:m),0]:[0,0,m]
   gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);go(0,gl.TRIANGLES);go(2,gl.TRIANGLES,o,fl);gl.disable(gl.POLYGON_OFFSET_FILL)
-  go(1,gl.LINES);go(3,gl.LINES,o);gl.depthMask(false);go(4,gl.TRIANGLES);go(5,gl.LINES);gl.disable(gl.DEPTH_TEST);go(7,gl.TRIANGLES);go(6,gl.LINES);gl.enable(gl.DEPTH_TEST);gl.depthMask(true)
+  go(8,gl.TRIANGLES,liftOff,.12);go(9,gl.LINES,liftOff);go(1,gl.LINES);go(3,gl.LINES,o);gl.depthMask(false);go(4,gl.TRIANGLES);go(5,gl.LINES);gl.disable(gl.DEPTH_TEST);go(7,gl.TRIANGLES);go(6,gl.LINES);gl.enable(gl.DEPTH_TEST);gl.depthMask(true)
   if(q>=1)fresh=''
  }
  function kick(){if(!raf){last=performance.now();raf=requestAnimationFrame(tick)}}
  function tick(t){raf=0;const dt=Math.min(.05,(t-last)/1000);last=t;if(cam.spin)cam.yaw+=dt*.25;render();if(cam.spin||fresh)raf=requestAnimationFrame(tick)}
  // 화면의 한 점에서 가장 가까운 칸 찾기
- function pick(px,py){
+ function pick(px,py,skip){
   const b=cv.getBoundingClientRect(),V=view(),nx=((px-b.left)/b.width*2-1)/V.f[0],ny=(1-(py-b.top)/b.height*2)/V.f[1],D=[0,1,2].map(i=>-V.d[i]+V.r[i]*nx+V.u[i]*ny);let best=null,bt=1e9
-  for(const q of S.items){let lo,hi
+  for(const q of S.items){if(skip&&q.slot===skip)continue;let lo,hi
    if(q.t==='box'){lo=[q.x,q.y,q.z];hi=[q.x+q.l,q.y+q.w,q.z+q.h]}else{const r=Math.max(q.r,q.r2);if(q.t==='cyl'){lo=[q.x,q.y-r,q.z-r];hi=[q.x+q.l,q.y+r,q.z+r]}else{lo=[q.x-r,q.y-r,q.z];hi=[q.x+r,q.y+r,q.z+q.h]}}
    let a=0,c=1e9;for(let i=0;i<3;i++){const p=(lo[i]-V.eye[i])/D[i],s=(hi[i]-V.eye[i])/D[i];a=Math.max(a,Math.min(p,s));c=Math.min(c,Math.max(p,s))}
    if(a<=c&&a<bt){bt=a;best=q.slot}}
   return best||null
  }
  function point(s){if(s===hover)return;hover=s;const has=Array.isArray(s)?x=>s.includes(x):x=>x===s;const T=[],G=[];if(s)for(const q of S.items)if(has(q.slot))mesh(q,T,G,[1,.9,.5,.2],[1,1,1,.95]);fill(6,G);fill(7,T);render()}
- // 끌기 = 회전, 짧게 누르기 = 고르기, 두 손가락·휠 = 가까이/멀리
- const P=new Map();let moved=0,pinch=0
- cv.onpointerdown=e=>{cam.spin=false;P.set(e.pointerId,[e.clientX,e.clientY]);moved=0;pinch=0;try{cv.setPointerCapture(e.pointerId)}catch{}}
+ // 부품을 잡고 끌기 = 옮기기(같은 종류의 칸에만), 다른 곳을 잡고 끌기 = 회전, 짧게 누르기 = 고르기, 두 손가락·휠 = 가까이/멀리
+ const P=new Map();let moved=0,pinch=0,hold='',from=null,target=null
+ const drop=()=>{if(lift){lift='';liftOff=[0,0,0];set(G0,sel0)}hold='';target=null}
+ cv.onpointerdown=e=>{cam.spin=false;P.set(e.pointerId,[e.clientX,e.clientY]);moved=0;pinch=0;drop();if(P.size===1){const s=pick(e.clientX,e.clientY);if(s&&on.canMove(s)){hold=s;from=[e.clientX,e.clientY]}}try{cv.setPointerCapture(e.pointerId)}catch{}}
  cv.onpointermove=e=>{const o=P.get(e.pointerId);if(!o){on.hover(pick(e.clientX,e.clientY),e);return}
   const dx=e.clientX-o[0],dy=e.clientY-o[1];P.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy)
   if(P.size>1){const [a,b]=[...P.values()],l=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(l/pinch);pinch=l;return}
+  if(hold){if(moved<=5)return;if(!lift){on.hover(null,e);lift=hold;set(G0,sel0)}
+   // 화면에서 움직인 만큼 그 부품 깊이에서 같이 움직임. 놓을 수 있는 칸은 빛남
+   const b=cv.getBoundingClientRect(),V=view(),q=S.items.find(q=>q.slot===lift),far=-[q.x,q.y,q.z].reduce((s,v,i)=>s+(v-V.eye[i])*V.d[i],0),a=(e.clientX-from[0])/b.width*2/V.f[0]*far,c=(from[1]-e.clientY)/b.height*2/V.f[1]*far
+   liftOff=V.r.map((v,i)=>v*a+V.u[i]*c);const s=pick(e.clientX,e.clientY,lift);target=s&&s[0]===lift[0]&&/^[st]:/.test(s)?s:null;point(target);render();return}
   if(moved>5){cam.yaw-=dx*.0095;cam.pitch=Math.max(-1.45,Math.min(1.45,cam.pitch+dy*.0095));on.hover(null,e);render()}}
- cv.onpointerup=e=>{const had=P.delete(e.pointerId);if(had&&moved<=5){const s=pick(e.clientX,e.clientY);if(s)on.pick(s)}}
- cv.onpointercancel=e=>P.delete(e.pointerId);cv.onpointerleave=e=>{if(!P.size)on.hover(null,e)}
+ cv.onpointerup=e=>{const had=P.delete(e.pointerId),a=lift,b=target;drop();if(a){if(b)on.move(a,b);return}if(had&&moved<=5){const s=pick(e.clientX,e.clientY);if(s)on.pick(s,e)}}
+ cv.onpointercancel=e=>{P.delete(e.pointerId);drop()};cv.onpointerleave=e=>{if(!P.size)on.hover(null,e)}
  const zoom=r=>{cam.zoom=Math.max(.7,Math.min(2.6,cam.zoom*r));render()}
  cv.onwheel=e=>{e.preventDefault();cam.spin=false;zoom(Math.exp(-e.deltaY*.0012))}
  addEventListener('resize',render);if(matchMedia('(prefers-reduced-motion: reduce)').matches)cam.spin=false

@@ -61,7 +61,16 @@ NO ORE. GO TO A GLOWING STAR AND MINE!|광석이 없어요. 빛나는 별로 가
 SWING RATCHET SWING|흔들기 · 래칫 흔들기|揺れ · ラチェット 揺れ|摆动 · 棘轮 摆动
 SWING ROCKER SWING|흔들기 · 로커 흔들기|揺れ · ロッカー 揺れ|摆动 · 摇杆 摆动
 NO ROOM|자리 없음|空きなし|没有位置
-DRAG TO TURN THE SHIP. PICK A PART ON THE RIGHT TO TRY IT.|끌면 배가 돌아가요. 오른쪽에서 부품을 골라 끼워 보세요.|ドラッグで船が回る。右のパーツを選んで試そう。|拖动旋转飞船，在右侧选部件试装。
+DOCK|선착장|ドック|船坞
+PICK A PART ON THE RIGHT|오른쪽에서 부품을 고르세요|右からパーツを選んで|在右侧选择部件
+BUY A SHIP|소형선 사기|小型船を買う|买小型船
+ENERGY USE #|에너지 사용 #|消費 #|耗能 #
+CABIN|선실|船室|船舱
+ROOM FOR # MORE PERSON|#명 더 탈 수 있음|あと#人乗れる|可多住#人
+PEOPLE|탑승 인원|定員|载员
+DRAG A PART TO MOVE IT. DRAG THE SPACE TO TURN. CLICK A PART TO SELL IT.|부품을 끌면 옮겨지고, 빈 곳을 끌면 배가 돌아가요. 부품을 누르면 팔 수 있어요.|パーツをドラッグで移動、空いた所をドラッグで回転。押すと売却。|拖动部件可移动，拖动空白处可旋转，点击部件可卖出。
+@ AND @ CHANGED PLACES!|@ ↔ @ 자리를 바꿨어요!|@ ↔ @ 場所を交換した!|@ ↔ @ 已交换位置！
+@ MOVED!|@ 옮겼어요!|@を移動した!|@已移动！
 LIGHT SPEED|빛의 속도|光速|光速
 ALT|고도|高度|高度
 ALT #|고도 #|高度 #|高度 #
@@ -116,7 +125,6 @@ HULL BROKE! THE FIX TAKES # ENERGY.|선체가 부서졌어요! 고치는 데 에
 SHIP|함선|船|飞船
 POWER|동력|動力|动力
 FIGHT|전투|戦闘|战斗
-TEAM|팀|チーム|队伍
 BATTERY|배터리|バッテリー|电池
 SPEED|속도|速度|速度
 TURN|회전|旋回|转向
@@ -130,15 +138,12 @@ RIGHT|오른쪽|右|右
 ENGINE|엔진|エンジン|引擎
 WEAPON|무기|武器|武器
 SHIPS|소형선|小型船|小型船
-CREW|승무원|乗員|船员
 HANGAR|격납고|格納庫|机库
-CABIN|선실|船室|船舱
 POWER CELL|전지|電池|电池组
 TURRET|포탑|砲塔|炮塔
 SHIELD CORE|보호막 장치|シールド装置|护盾核心
 COOLER|냉각기|冷却器|冷却器
 +# PLACE FOR A SMALL SHIP|소형선 자리 +#|小型船の場所 +#|小型船位 +#
-+# SEAT FOR THE CREW|승무원 자리 +#|乗員の席 +#|船员座位 +#
 +# MAX ENERGY|최대 에너지 +#|最大エネルギー +#|最大能量 +#
 SHOOTS NEAR ROCKS BY ITSELF|가까운 운석을 알아서 쏨|近い隕石を自動で撃つ|自动射击附近陨石
 +# SHIELD HIT, NEEDS # OUTPUT|보호막 +#번, 출력 # 사용|シールド +#回、出力#使用|护盾 +#次，用#输出
@@ -149,28 +154,20 @@ HIGHER|더 높게|高くする|加高
 +# FRAME ON TOP|위로 #층 올림|上に#段追加|向上加#层
 THE SHIP IS LONGER NOW!|배가 길어졌어요!|船が長くなった!|飞船变长了！
 A NEW FRAME IS ON TOP!|위층이 생겼어요!|上の段ができた!|上面多了一层！
-TAKE OFF @|@ 떼기|@を外す|拆下@
 TAKE OFF|떼기|外す|拆下
-SELL A SMALL SHIP FIRST|먼저 소형선을 파세요|先に小型船を売って|先卖一艘小型船
 IN USE|쓰는 중|使用中|使用中
 USE|쓰기|使う|使用
-SURE?|정말?|本当に?|确定？
 MAX #|최대 #|最大 #|最多 #
 MAX|최대|最大|最大
 LAST ENGINE|마지막 엔진|最後のエンジン|最后一台引擎
 NO ROOM. MAKE THE SHIP LONGER|자리가 없어요. 배를 늘리세요|空きがない。船を長くして|没有位置了，请加长飞船
 @ IS ON THE SHIP!|@ 장착 완료!|@を付けた!|@已装上！
 @ IS ON THE SHIP.|@ 장착 완료.|@を付けた。|@已装上。
-@ IS OFF.|@ 떼어 냈어요.|@を外した。|@已拆下。
 @ BOUGHT AND READY!|@ 샀어요! 바로 쓸 수 있어요.|@を買った! すぐ使える。|已买下@，可以用了！
 @ ENGINE ADDED!|@ 엔진을 붙였어요!|@エンジンを付けた!|装上了@引擎！
-@ ENGINE IS OFF.|@ 엔진을 떼어 냈어요.|@エンジンを外した。|@引擎已拆下。
 @ ENGINE|@ 엔진|@エンジン|@引擎
 @ SOLD.|@ 팔았어요.|@を売った。|@已卖出。
 @ IS IN THE HANGAR!|@ 격납고에 들어왔어요!|@が格納庫に入った!|@已进机库！
-@ TAKES A REST.|@ 쉬러 갔어요.|@は休憩中。|@去休息了。
-@ IS BACK!|@ 돌아왔어요!|@が戻った!|@回来了！
-WELCOME, @!|반가워요, @!|ようこそ、@!|欢迎，@！
 STANDARD|표준|標準|标准
 RACER|레이서|レーサー|竞速
 AGILE|날쌘|軽快|灵巧
@@ -238,29 +235,10 @@ PRESS F: IT FLIES OUT AND SHOOTS ROCKS|F를 누르면 출격해 운석을 쏨|F�
 FINDS STARS SOONER, MORE TIME TO REACH|별을 빨리 찾고 여유 시간이 늘어남|星を早く見つけ、余裕が増える|更早发现星星，时间更充裕
 LAUNCH ENERGY #|출격 에너지 #|発進エネルギー #|出击能量 #
 TRIP ENERGY #|채굴 에너지 #|採掘エネルギー #|出航能量 #
-+# PLACE|자리 +#|場所 +#|位置 +#
-+# SEAT|좌석 +#|席 +#|座位 +#
-HANGAR FOR ONE SMALL SHIP|소형선 한 대용 격납고|小型船1隻用の格納庫|停一艘小型船的机库
-CABIN FOR ONE CREW|승무원 한 명용 선실|乗員1人用の船室|住一名船员的船舱
 NO PLACE|자리 없음|場所なし|没有位置
-NO SEAT|좌석 없음|席なし|没有座位
-SELL @|@ 팔기|@を売る|卖出@
-ONE SHIP LEAVES|한 대를 내보냄|1隻手放す|卖掉一艘
-ENGINEER|정비사|整備士|工程师
-REFINER|정제사|精製士|精炼师
-DIGGER|채굴사|採掘士|矿工
-PILOT|조종사|操縦士|飞行员
-LESS BREAK: #% TO #%|고장이 줄어듦: #%에서 #%|故障が減る: #%から#%|故障减少：#%到#%
-ORE MONEY +#%|광석 값 +#%|鉱石の売値 +#%|矿石收入 +#%
-BOMB ROBOTS +#|폭탄 로봇 +#|爆弾ロボ +#|炸弹机器人 +#
-FLY ENERGY -#%|이동 에너지 -#%|飛行エネルギー -#%|飞行能量 -#%
-ON BOARD · REST?|타고 있음 · 쉬게 할까요?|乗船中 · 休ませる?|在船上 · 休息？
-COME ON BOARD|태우기|乗せる|上船
-DRAG TO TURN THE SHIP. CLICK A PLACE TO TRY A PART.|끌면 배가 돌아가요. 칸을 누르고 부품을 끼워 보세요.|ドラッグで船が回る。場所を押してパーツを試そう。|拖动旋转飞船，点击位置试装部件。
 MORE ENGINES ARE FASTER, BUT THEY EAT MORE ENERGY.|엔진이 많으면 빠르지만 에너지를 더 먹어요.|エンジンが多いと速いが、エネルギーも多く使う。|引擎越多越快，但更耗能量。
 EACH MINING TRIP USES # ENERGY.|채굴 한 번에 에너지 #을 써요.|採掘1回でエネルギー#使う。|每次采矿用#能量。
 EMPTY|빈칸|空き|空位
-CLICK TO PUT A PART HERE|눌러서 부품 끼우기|押してパーツを付ける|点击安装部件
 TRYING|끼워 보는 중|お試し中|试装中
 BUY · # CR|구매 · # CR|購入 · # CR|购买 · # CR
 SELL · +# CR|팔기 · +# CR|売る · +# CR|卖出 · +# CR

@@ -15,20 +15,13 @@ const WEAPONS={
  missile:{name:'MISSILE',cool:.6,heat:28,dmg:6,speed:4,blast:.8,price:25000,note:'Flies straight, big blast'},
  homing:{name:'HOMING',cool:.32,heat:14,dmg:3,speed:4,blast:.14,price:45000,note:'Follows the rock'}
 }
-const CREW={
- engineer:{name:'ENGINEER',note:'Less break: 15% to 10%'},
- refiner:{name:'REFINER',note:'Ore money +10%'},
- miner:{name:'DIGGER',note:'Bomb robots +2'},
- pilot:{name:'PILOT',note:'Fly energy -15%'}
-}
-const CREW_PRICE=8000
 // 전함 몸: 긴 프레임. 뒤로 한 마디(len), 위로 한 층(deck)씩 돈으로 늘림. n번째 값 = base × n
 // 한 마디·한 층마다 옆 칸 2개, 맨 위층에만 마디마다 위 칸 1개
 const FRAME={len:{start:3,max:8,base:12000},decks:{start:1,max:3,base:40000}}
 // 부품: at = 붙는 자리(s 옆, t 위), 값 = base + step × 이미 붙은 개수(step 없으면 base), max = 최대 개수
 const PARTS={
  hangar:{name:'HANGAR',at:'s',base:10000,max:9,note:'+1 place for a small ship'},
- cabin:{name:'CABIN',at:'s',base:8000,max:4,note:'+1 seat for the crew'},
+ cabin:{name:'CABIN',at:'s',base:8000,max:4,note:'Room for 1 more person'},
  cell:{name:'POWER CELL',at:'s',base:4000,step:1000,max:48,energy:200,note:'+200 max energy'},
  turret:{name:'TURRET',at:'t',base:8000,max:8,cool:2.4,dmg:1,note:'Shoots near rocks by itself'},
  gen:{name:'SHIELD CORE',at:'t',base:9000,max:8,hits:1,need:1,note:'+1 shield hit, needs 1 output'},
@@ -78,7 +71,7 @@ function engineOf(g){
 const speedCost=s=>.5+.5*s*s
 // 별 하나까지(보통 45칸) 전속력으로 갈 때: 드는 에너지, 걸리는 시간(초), 가득 찬 배터리로 갈 수 있는 횟수
 function starTrip(g){
- const E=engineOf(g),use=45*E.fuel*(g.crew.includes('pilot')?.85:1)*speedCost(E.speed)
+ const E=engineOf(g),use=45*E.fuel*speedCost(E.speed)
  return{use,sec:45/(1.6*E.speed),max:maxPower({gear:g}),trips:maxPower({gear:g})/use}
 }
 // 보호막 물건 + 위에 붙인 보호막 장치. 보호막 물건이 없어도 장치만으로 14초짜리 보호막이 생김
@@ -107,12 +100,11 @@ function gearOf(v){
  if(typeof g.shield==='number')own.add(old.shield);if(typeof g.battery==='number')own.add(old.battery)
  const pick=(k,set,base)=>{const id=typeof g[k]==='number'?old[k]:g[k];return own.has(id)&&set[id]?id:base}
  const frame=frameOf(g),count=k=>partCount({frame},k),dock=1+count('hangar'),fleet=['miner',...(g.fleet||[]).slice(1).filter(k=>SMALL[k])].slice(0,dock)
- const cabin=count('cabin'),hired=(g.hired||[]).filter(k=>CREW[k])
  // 엔진 하나만 고르던 옛 저장 → 그 엔진을 층마다 2개씩, 사 두고 안 쓰던 엔진도 하나씩 붙여 줌
  const main=ENGINES[g.engine]&&(g.own||[]).includes(g.engine)?g.engine:'std'
  let engines=Array.isArray(g.engines)?g.engines.filter(k=>ENGINES[k]):[...Array(2*frame.decks).fill(main),...['racer','agile','master'].filter(k=>k!==main&&(g.own||[]).includes(k))]
  engines=engines.slice(0,ENGINE_MAX);if(!engines.length)engines=['std']
- return{engines,weapon:own.has(g.weapon)&&WEAPONS[g.weapon]?g.weapon:'laser',own:[...own],frame,dock,fleet,cabin,battery:pick('battery',BATTERIES,'basic'),shield:pick('shield',SHIELDS,'none'),shieldLv:Math.max(0,Math.min(SHIELD_UP.max,g.shieldLv|0)),hired,crew:(g.crew||[]).filter(k=>hired.includes(k)).slice(0,cabin)}
+ return{engines,weapon:own.has(g.weapon)&&WEAPONS[g.weapon]?g.weapon:'laser',own:[...own],frame,dock,fleet,battery:pick('battery',BATTERIES,'basic'),shield:pick('shield',SHIELDS,'none'),shieldLv:Math.max(0,Math.min(SHIELD_UP.max,g.shieldLv|0))}
 }
 const fleetCount=(g,k)=>g.fleet.filter(x=>x===k).length
 // 부품 값, 뗄 때 돌려받는 돈(마지막 값의 절반)
@@ -125,6 +117,8 @@ const smallBack=(g,k)=>smallPrice(g,k,smallHave(g,k)-1)*SELL_RATE
 // 채굴 한 번에 배가 쓰는 기본 에너지: 큰 배일수록 많이 듦(부품 하나마다 3)
 const shipBase=g=>30+3*Object.keys(g.frame.parts).length
 const fleetEnergy=g=>g.fleet.reduce((s,k)=>s+SMALL[k].energy,0)
-const hasCrew=(v,k)=>gearOf(v).crew.includes(k)
 const maxPower=v=>{const g=gearOf(v);return BATTERIES[g.battery].energy+PARTS.cell.energy*partCount(g,'cell')}
 const powerNow=v=>Math.min(maxPower(v),v.ev?v.power||0:Math.max(500,v.power||0))   // 처음 500
+// 선원 고용(정비사·채굴사 등)은 없앰(사용자 결정 2026-12-23). 선실은 남음 = 몇 명 태우나. 옛 저장에 고용한 선원이 있으면 한 명 8,000씩 돌려주고 지움
+{const v=readSave(),g=v.gear;if(g&&(g.hired||g.crew)){
+ v.credits=(v.credits||0)+8000*(g.hired||[]).length;delete g.hired;delete g.crew;v.revision=(v.revision||0)+1;try{localStorage.voyage1=JSON.stringify(v)}catch{}}}
