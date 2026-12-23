@@ -52,7 +52,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),clamp=(v
 const ease=p=>p<.5?2*p*p:1-(2-2*p)**2/2
 const img=src=>{const i=new Image();i.src=src;return i},ready=i=>i.complete&&i.naturalWidth>0
 const ART={}
-for(const n of ['cut-lever','cut-engine','cut-clamp','cut-hangar','cut-mothership','cut-planet','cut-landing','mine-ship','mine-creature','mine-bot'])ART[n]=img(n+'.webp')
+for(const n of ['cut-lever','cut-engine','cut-clamp','cut-hangar','cut-mothership','cut-planet','cut-landing','miner1-right','miner1-back','miner1-front','miner1-top','miner1-bottom','mine-creature','mine-bot'])ART[n]=img(n+'.webp')
 const oreImg=img('capture-ores.webp'),rockImg=img('capture-rock.webp'),bg=img('space-bg.png')
 const Q=new URLSearchParams(location.search)
 // ── 별 종류: 이름 · 보석 금속 번호 · 색 · 보석 값 ──
@@ -63,9 +63,9 @@ const CHUNK=5   // 땅속 광물 한 덩이 = 금속 5개
 // ── 단계 ──
 const LV=Math.min(2,+localStorage.mineLevel||0)
 const EASY=[
- {ore:5,gem:0,caves:5,roads:2,bed:4,lava:0,bugs:0,f:1.6,tag:'TRAINING 1/2'},
- {ore:7,gem:1,caves:6,roads:2,bed:7,lava:2,bugs:0,f:1.35,tag:'TRAINING 2/2'},
- {ore:9,gem:2,caves:7,roads:3,bed:10,lava:3,bugs:2,f:1.2,tag:''}][LV]
+ {ore:5,gem:0,caves:5,roads:2,bed:4,lava:0,bugs:0,f:1.85,tag:'TRAINING 1/2'},
+ {ore:7,gem:1,caves:6,roads:2,bed:7,lava:2,bugs:0,f:1.6,tag:'TRAINING 2/2'},
+ {ore:9,gem:2,caves:7,roads:3,bed:10,lava:3,bugs:2,f:1.5,tag:''}][LV]
 $('title').textContent='GROUND RADAR · '+K.name+(EASY.tag?' · '+EASY.tag:'')
 // ── 함선 에너지(정제실 power) ──
 const save=JSON.parse(localStorage.voyage1||'{}'),pending=JSON.parse(localStorage.capturePending||'{"energy":0,"metals":[]}')
@@ -92,7 +92,7 @@ function digCost(){
  const zero=new Uint8Array(g.length);let sum=0,left=ores.map(o=>id(o.c,o.r))
  while(left.length){
   const D=new Float32Array(g.length).fill(1e9),from=new Int32Array(g.length).fill(-1),B=[[]]
-  for(let c=6;c<COLS-14;c++){const i=id(c,0);if(g[i]===DIRT||g[i]===EMPTY){D[i]=g[i]===DIRT&&!zero[i]?1:0;(B[D[i]]??=[]).push(i)}}
+  for(let c=6;c<COLS-20;c++){const i=id(c,0);if(g[i]===DIRT||g[i]===EMPTY){D[i]=g[i]===DIRT&&!zero[i]?1:0;(B[D[i]]??=[]).push(i)}}
   let hit=-1
   for(let d=0;d<B.length&&hit<0;d++){const q=B[d]||[];for(let n=0;n<q.length;n++){const i=q[n];if(D[i]!==d)continue
    if(left.includes(i)){hit=i;break}
@@ -143,7 +143,8 @@ build()
 
 // ══ 채굴선·광선·흡입 ══
 const ship={nx:GX+COLS*C*.45,vx:0,goal:null,lift:0,gulp:0}   // nx = 흡입구(배 뒤쪽 끝)의 x
-const NOZ=.406,SW=200,SH=100                       // 그림에서 흡입구 위치(가운데에서 왼쪽으로 SW의 비율), 배 크기
+const NOZ=.56,SW=236,SH=108   // 1차 채굴선(1인승). 뒤쪽 큰 통이 흡입구 → 구멍(nx)은 통 바로 뒤. SW·SH = 배 크기
+const MOUTH=()=>[ship.nx+SW*.07,GY-SH*.66]   // 흡입구 입 위치
 const nozC=()=>Math.floor((ship.nx-GX)/C)
 const aim={x:ship.nx,y:GY+200},keys={}
 let dist=new Int32Array(g.length).fill(-1),dirty=true,lastNoz=-1
@@ -156,7 +157,7 @@ function flow(){
  for(let h=0;h<q.length;h++){const i=q[h],c=i%COLS,r=i/COLS|0
   for(const [x,y] of [[0,1],[1,0],[-1,0],[0,-1]]){if(!inG(c+x,r+y))continue;const j=id(c+x,r+y);if(g[j]===EMPTY&&dist[j]<0){dist[j]=dist[i]+1;q.push(j)}}}
 }
-const nozY=GY-6
+const nozY=GY-SH*.5
 // ── 폭탄 로봇 ──
 // 길: 땅 위(-1줄)와 빈칸 가운데 벽에 붙은 칸만 기어감. 줄 번호에 1을 더해 저장
 let bot=null,hold=null,walkFrom=null,walkKey=''
@@ -225,7 +226,7 @@ function step(dt){
  if(dir)ship.goal=null
  else if(ship.goal!==null){const d=ship.goal-ship.nx;if(Math.abs(d)<4)ship.goal=null;else dir=Math.sign(d)}
  ship.vx+=(dir*330-ship.vx)*Math.min(1,dt*9)
- ship.nx=clamp(ship.nx+ship.vx*dt,GX+C*5,GX+C*(COLS-13))
+ ship.nx=clamp(ship.nx+ship.vx*dt,GX+C*5,GX+C*(COLS-21))
  ship.gulp=Math.max(0,ship.gulp-dt*3)
  stepBot(dt)
  lavaT+=dt
@@ -256,8 +257,8 @@ function step(dt){
     else for(const x of [1,-1])if(free(o.c+x,o.r)&&free(o.c+x,o.r+1)){o.c+=x;o.r++;o.t=.06;o.state='fall';break}
    }
   }
-  if(o.state==='in'){o.p+=dt*4;o.x=o.x0+(ship.nx-o.x0)*o.p;o.y=o.y0+(GY-14-o.y0)*o.p;moving=true
-   if(o.p>=1){ores.splice(i,1);ship.gulp=1;if(o.gem){gems++;pop(ship.nx,GY-60,'+GEM','#fff')}else{haul[o.k]++;pop(ship.nx,GY-60,'+'+ORE[o.k].name,ORE[o.k].col)}burst(ship.nx,GY-8,o.gem?K.glow:ORE[o.k].col,18,200)}
+  if(o.state==='in'){o.p+=dt*3;{const [mx,my]=MOUTH(),p=Math.min(1,o.p),u=1-p;o.x=u*u*o.x0+2*u*p*(ship.nx-26)+p*p*mx;o.y=u*u*o.y0+2*u*p*(my+4)+p*p*my}moving=true
+   if(o.p>=1){ores.splice(i,1);ship.gulp=1;if(o.gem){gems++;pop(ship.nx,GY-SH-6,'+GEM','#fff')}else{haul[o.k]++;pop(ship.nx,GY-SH-6,'+'+ORE[o.k].name,ORE[o.k].col)}burst(...MOUTH(),o.gem?K.glow:ORE[o.k].col,18,200)}
    continue}
   if(o.state!=='rest')moving=true
   const l=Math.min(1,dt*(o.state==='suck'?26:20));o.x+=(px(o.c)-o.x)*l;o.y+=(py(o.r)-o.y)*l;if(o.state!=='rest')o.rot+=dt*5
@@ -369,9 +370,9 @@ function drawShip(x,y,w,rot=0,thrust=0,t=0){   // x,y = 배 가운데
  const h=w*SH/SW
  ctx.save();ctx.translate(x,y);ctx.rotate(rot)
  if(thrust>0){ctx.save();ctx.globalCompositeOperation='lighter'
-  for(const f of [-.117,.246]){const L=w*(.35+.08*Math.sin(t*50+f*9))*thrust,gr=ctx.createLinearGradient(0,h*.18,0,h*.18+L);gr.addColorStop(0,'#e9ffff');gr.addColorStop(.3,'#4fd8ffcc');gr.addColorStop(1,'#1a6cff00');ctx.fillStyle=gr;ctx.beginPath();ctx.moveTo(w*(f-.03),h*.18);ctx.lineTo(w*(f+.03),h*.18);ctx.lineTo(w*f,h*.18+L);ctx.fill()}
+  for(const f of [-.02,.1]){const L=w*(.35+.08*Math.sin(t*50+f*9))*thrust,gr=ctx.createLinearGradient(0,h*.2,0,h*.2+L);gr.addColorStop(0,'#e9ffff');gr.addColorStop(.3,'#4fd8ffcc');gr.addColorStop(1,'#1a6cff00');ctx.fillStyle=gr;ctx.beginPath();ctx.moveTo(w*(f-.035),h*.2);ctx.lineTo(w*(f+.035),h*.2);ctx.lineTo(w*f,h*.2+L);ctx.fill()}
   ctx.restore()}
- const im=ART['mine-ship']
+ const im=ART['miner1-right']
  if(ready(im))ctx.drawImage(im,-w/2,-h/2,w,h)
  else{   // 그림이 없을 때
   ctx.fillStyle='#2c3944';ctx.strokeStyle='#9fc3d1';ctx.lineWidth=2
@@ -384,6 +385,9 @@ function drawShip(x,y,w,rot=0,thrust=0,t=0){   // x,y = 배 가운데
 function vignette(col='#000000',a='cc'){const v=ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,W*.62);v.addColorStop(0,col+'00');v.addColorStop(1,col+a);ctx.fillStyle=v;ctx.fillRect(0,0,W,H)}
 function speedLines(n,power,col='#dffcff'){ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=col
  for(let i=0;i<n;i++){const a=rnd(0,Math.PI*2),r=rnd(150,700),L=rnd(80,420)*power;ctx.globalAlpha=rnd(.1,.6)*Math.min(1,power);ctx.lineWidth=rnd(1,4);ctx.beginPath();ctx.moveTo(W/2+Math.cos(a)*r,H/2+Math.sin(a)*r);ctx.lineTo(W/2+Math.cos(a)*(r+L),H/2+Math.sin(a)*(r+L));ctx.stroke()}ctx.restore()}
+function sprite(im,x,y,w){if(!ready(im))return;const h=w*im.naturalHeight/im.naturalWidth;ctx.drawImage(im,x-w/2,y-h/2,w,h)}
+// 발이 박힌 자리의 흙먼지
+function feet(x,w,at,on,gy=LAND_Y){if(!on)return;for(const f of at){const fx=x+w*f,r=w*.055,q=ctx.createRadialGradient(fx,0,0,fx,0,r);q.addColorStop(0,'#5b636dee');q.addColorStop(1,'#5b636d00');ctx.save();ctx.translate(0,gy-2);ctx.scale(1,.3);ctx.fillStyle=q;ctx.fillRect(fx-r,-r,r*2,r*2);ctx.restore()}}
 const puffs=[]
 function puff(x,y,vx,vy,r,col='190,215,225',a=.35){puffs.push({x,y,vx,vy,r,col,a,life:1})}
 function drawPuffs(dt){for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.life-=dt*.8;if(p.life<=0){puffs.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.97;p.vy*=.97;p.r+=70*dt
@@ -392,28 +396,50 @@ function drawPuffs(dt){for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.lif
 // ══ 연출: 짧은 근접 장면을 빠르게 이어 붙임. p = 장면 진행 0~1 ══
 const LAND_Y=H*.83   // 착륙 장면에서 땅 높이
 const SHOTS=[
- ['cut-lever',1.3,p=>{const k=p>.55?1:0;cover(ART['cut-lever'],1.12+p*.1+k*.06,(1-p)*-50+rnd(-1,1)*k*9,rnd(-1,1)*k*9,(1-p)*.03)}],
- ['cut-engine',1.6,(p,dt,t)=>{const im=ART['cut-engine'],z=1.3-p*.2,ox=rnd(-1,1)*p*10,oy=rnd(-1,1)*p*10
+ ['cut-lever',1.2,p=>{const k=p>.55?1:0;cover(ART['cut-lever'],1.12+p*.1+k*.06,(1-p)*-50+rnd(-1,1)*k*9,rnd(-1,1)*k*9,(1-p)*.03)}],
+ ['cut-engine',1.4,(p,dt,t)=>{const im=ART['cut-engine'],z=1.3-p*.2,ox=rnd(-1,1)*p*10,oy=rnd(-1,1)*p*10
    if(cover(im,z,ox,oy)){   // 날개 원판만 오려 점점 빠르게 돌림
     const s=Math.max(W/im.naturalWidth,H/im.naturalHeight)*z;ctx.save();ctx.translate(W/2+ox+37*s,H/2+oy-32*s);ctx.beginPath();ctx.arc(0,0,362*s,0,7);ctx.clip()
     for(let i=0;i<4;i++){ctx.globalAlpha=1/(i+1);ctx.save();ctx.rotate(p*p*9-i*p*.09);ctx.drawImage(im,-805*s,-480*s,im.naturalWidth*s,im.naturalHeight*s);ctx.restore()}ctx.restore()}
    ctx.save();ctx.globalCompositeOperation='lighter';const r=130+p*420+Math.sin(t*40)*20,q=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,r);q.addColorStop(0,`rgba(200,255,255,${p*.8})`);q.addColorStop(.4,`rgba(60,190,255,${p*.35})`);q.addColorStop(1,'rgba(0,80,255,0)');ctx.fillStyle=q;ctx.fillRect(0,0,W,H);ctx.restore();speedLines(Math.floor(p*26),p*.6)}],
  ['cut-clamp',1.3,p=>{const k=p>.35;cover(ART['cut-clamp'],1.1+p*.08,p*40+(k?rnd(-5,5):0),(k?rnd(-5,5):0));if(k)for(let i=0;i<2;i++){puff(rnd(200,500),rnd(300,600),rnd(200,500),rnd(-200,60),60);puff(rnd(1100,1400),rnd(300,600),rnd(-500,-200),rnd(-200,60),60)}}],
- ['cut-hangar',2,p=>{const z=1.02+p*p*p*3.2,s=p*p*14;cover(ART['cut-hangar'],z,rnd(-1,1)*s,rnd(-1,1)*s,Math.sin(p*5)*.015);speedLines(Math.floor(10+p*70),.3+p*1.6);if(p>.8){ctx.fillStyle=`rgba(230,252,255,${(p-.8)*5})`;ctx.fillRect(0,0,W,H)}}],
- ['cut-mothership',2.6,(p,dt,t)=>{cover(ART['cut-mothership'],1.12-p*.06,40-p*80,0);const q=p*p*(1.6-.6*p),gx=1212-p*76,gy=345,x=gx+(560-gx)*q,y=gy+(560-gy)*q,w=46+q*480   // 격납고 문에서 나와 왼쪽 아래(화면 앞)로 다가옴
+ ['cut-hangar',1.8,p=>{const z=1.02+p*p*p*3.2,s=p*p*14;cover(ART['cut-hangar'],z,rnd(-1,1)*s,rnd(-1,1)*s,Math.sin(p*5)*.015);speedLines(Math.floor(10+p*70),.3+p*1.6);if(p>.8){ctx.fillStyle=`rgba(230,252,255,${(p-.8)*5})`;ctx.fillRect(0,0,W,H)}}],
+ ['cut-mothership',2.4,(p,dt,t)=>{cover(ART['cut-mothership'],1.12-p*.06,40-p*80,0);const q=p*p*(1.6-.6*p),gx=1212-p*76,gy=345,x=gx+(560-gx)*q,y=gy+(560-gy)*q,w=50+q*560   // 격납고 문에서 나와 왼쪽 아래(화면 앞)로 다가옴
    ctx.save();ctx.globalCompositeOperation='lighter';const tr=ctx.createLinearGradient(gx,gy,x,y);tr.addColorStop(0,'#4fd8ff00');tr.addColorStop(1,'#bff6ff88');ctx.fillStyle=tr;ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(x+w*.2,y-w*.12);ctx.lineTo(x+w*.2,y+w*.1);ctx.fill();ctx.restore()
    ctx.save();ctx.translate(x,y);ctx.scale(-1,1);drawShip(0,0,w,.16,0,t);ctx.restore()}],
- ['cut-planet',2.2,(p,dt,t)=>{cover(ART['cut-planet'],1.05+p*p*1.6,rnd(-1,1)*p*9,rnd(-1,1)*p*9+p*-60,-.06+p*.1);vignette('#ff6a1c',Math.floor(p*200).toString(16).padStart(2,'0'));speedLines(Math.floor(p*40),p*1.2,'#ffc08a');drawShip(W*.5+Math.sin(t*3)*14,H*(.42+p*.14),330-p*150,.32,0,t)}],
- ['cut-landing',3.4,(p,dt,t)=>{const down=clamp(p/.62,0,1),q=1-(1-down)**2.4,hit=p>.62,k=hit?Math.max(0,1-(p-.62)*7):0
-   cover(ART['cut-landing'],1.08+p*.05,rnd(-1,1)*k*16,-150+rnd(-1,1)*k*16)
-   const w=430,h=w*SH/SW,y=-150+(LAND_Y-h*.5+150)*q+Math.sin(k*3)*6
-   if(q>.6&&p<.72)for(let i=0;i<3;i++){const s=Math.random()<.5?-1:1;puff(W/2+s*rnd(20,120),LAND_Y,s*rnd(250,700),rnd(-120,-10),50,'150,158,168',.4)}
-   drawShip(W/2,y,w,(1-q)*-.12,p<.66?1.1-q*.4:0,t)}],
- ['cut-landing',1.7,(p,dt,t)=>{   // 뒤쪽 흡입구를 크게: 땅에 꽂히며 빛
-   const z=1.9,w=430*z,h=w*SH/SW,cx=W/2+w*NOZ,gy=H*.8,d=p<.45?-46*(1-ease(p/.45)):rnd(-3,3)
-   cover(ART['cut-landing'],2.1,120,-H*.52);drawShip(cx,gy-h*.5+d,w,0,0,t)
-   if(p>.42){const q=(p-.42)/.58;ctx.save();ctx.globalCompositeOperation='lighter';const r=ctx.createRadialGradient(W/2,gy,0,W/2,gy,120+q*520);r.addColorStop(0,`rgba(170,250,255,${.8*(1-q*.4)})`);r.addColorStop(1,'rgba(40,200,255,0)');ctx.fillStyle=r;ctx.fillRect(0,0,W,H);ctx.restore()
-    if(p<.6)for(let i=0;i<3;i++){const s=Math.random()<.5?-1:1;puff(W/2+s*70,gy,s*rnd(150,600),rnd(-160,-20),50,'150,158,168',.4)}}}],
+ // 위에서 내려다보기: 코를 위(지평선)로 두고 행성으로 내려감
+ ['cut-planet',2,(p,dt,t)=>{cover(ART['cut-planet'],1.05+p*p*1.5,rnd(-1,1)*p*8,rnd(-1,1)*p*8+p*-60,-.05+p*.1);vignette('#ff6a1c',Math.floor(40+p*150).toString(16).padStart(2,'0'));speedLines(Math.floor(p*34),p*1.1,'#ffc08a')
+   const w=560-p*250,x=W/2+Math.sin(t*2.6)*18,y=H*.56-p*30
+   ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/2+Math.sin(t*2.6)*.05)
+   ctx.save();ctx.globalCompositeOperation='lighter';const fl=w*(.5+.08*Math.sin(t*60)),q=ctx.createLinearGradient(w*.47,0,w*.47+fl,0);q.addColorStop(0,'#fff6e0');q.addColorStop(.25,'#ffa04acc');q.addColorStop(1,'#ff3a0000');ctx.fillStyle=q;ctx.beginPath();ctx.moveTo(w*.46,-w*.1);ctx.lineTo(w*.46+fl,0);ctx.lineTo(w*.46,w*.1);ctx.fill();ctx.restore()
+   sprite(ART['miner1-top'],0,0,w);ctx.restore()}],
+ // 땅에서 올려다보기: 배 아래가 점점 커짐
+ ['cut-landing',1.3,(p,dt,t)=>{cover(ART['cut-landing'],1.9+p*.1,0,560);const w=150+p*p*1150
+   ctx.save();ctx.translate(W/2+rnd(-1,1)*p*10,H*.46+rnd(-1,1)*p*10);ctx.rotate(-.5+p*.35)
+   sprite(ART['miner1-bottom'],0,0,w);ctx.globalCompositeOperation='lighter'
+   for(const [fx,fy] of [[-.03,-.19],[-.03,.19],[.05,-.19],[.05,.19]]){const r=w*(.075+.012*Math.sin(t*70+fx*99)),q=ctx.createRadialGradient(w*fx,w*fy,0,w*fx,w*fy,r);q.addColorStop(0,'#ffffff');q.addColorStop(.35,'#6fdcffcc');q.addColorStop(1,'#1a6cff00');ctx.fillStyle=q;ctx.fillRect(w*fx-r,w*fy-r,r*2,r*2)}
+   ctx.restore();if(p>.4)for(let i=0;i<2;i++)puff(rnd(0,W),H,rnd(-200,200),rnd(-260,-60),70,'150,158,168',.3*p)}],
+ // 착륙: 다리 네 개로 쿵
+ ['cut-landing',2.8,(p,dt,t)=>{const down=clamp(p/.58,0,1),q=1-(1-down)**2.4,hit=p>.58,k=hit?Math.max(0,1-(p-.58)*6):0
+   cover(ART['cut-landing'],1.08+p*.05,rnd(-1,1)*k*18,-150+rnd(-1,1)*k*18)
+   const w=540,h=w*SH/SW,y=-170+(LAND_Y-h*.5+170)*q+Math.sin(k*3.1)*12
+   ctx.save();ctx.fillStyle=`rgba(0,0,0,${.45*q})`;ctx.beginPath();ctx.ellipse(W/2,LAND_Y+2,w*(.62-.14*q),16,0,0,7);ctx.fill();ctx.restore()
+   if(q>.6&&p<.7)for(let i=0;i<3;i++){const s=Math.random()<.5?-1:1;puff(W/2+s*rnd(20,200),LAND_Y,s*rnd(250,700),rnd(-120,-10),50,'150,158,168',.4)}
+   drawShip(W/2,y,w,(1-q)*-.12,p<.62?1.1-q*.4:0,t);feet(W/2,w,[-.34,-.29,.42],hit)}],
+ // 앞모습: 조종석 불이 켜짐
+ ['cut-landing',1.3,(p,dt,t)=>{cover(ART['cut-landing'],1.5+p*.08,0,-250);const w=1050+p*110,h=w*634/1179,y=H*.9-h/2
+   ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(W/2,H*.88,w*.42,22,0,0,7);ctx.fill()
+   sprite(ART['miner1-front'],W/2,y,w);feet(W/2,w,[-.47,-.32,.31,.47],true,H*.9)
+   const on=p<.25?0:p<.32?1:p<.4?.2:1;ctx.save();ctx.globalCompositeOperation='lighter';const cx=W/2,cy=y+h*.02,q=ctx.createRadialGradient(cx,cy,0,cx,cy,w*.16);q.addColorStop(0,`rgba(90,220,255,${.5*on})`);q.addColorStop(1,'rgba(20,120,255,0)');ctx.fillStyle=q;ctx.beginPath();ctx.ellipse(cx,cy,w*.12,h*.27,0,0,7);ctx.fill()
+   for(const s of [-1,1]){const lx=cx+s*w*.114,ly=y-h*.275,r=w*(.02+.06*on),l=ctx.createRadialGradient(lx,ly,0,lx,ly,r);l.addColorStop(0,`rgba(255,250,230,${on})`);l.addColorStop(1,'rgba(255,170,80,0)');ctx.fillStyle=l;ctx.fillRect(lx-r,ly-r,r*2,r*2)}ctx.restore()}],
+ // 뒷모습: 흡입구가 돌며 켜지고 화면이 그 속으로 빨려 들어감
+ ['cut-landing',1.9,(p,dt,t)=>{const z=1+p*p*1.5,w=1000*z,h=w*682/1106,mx=0,my=(264/682-.5)*h,cy=H*.5,y=cy-my*Math.min(1,.35+p)
+   cover(ART['cut-landing'],1.5*z,0,-250*z);sprite(ART['miner1-back'],W/2+rnd(-1,1)*p*7,y+rnd(-1,1)*p*7,w)
+   const im=ART['miner1-back'],yy=y+my,R=w*.098,s=w/1000
+   if(ready(im)){ctx.save();ctx.translate(W/2,yy);ctx.beginPath();ctx.arc(0,0,R,0,7);ctx.clip();for(let i=0;i<4;i++){ctx.globalAlpha=1/(i+1);ctx.save();ctx.rotate(-(p*p*16-i*p*.12));ctx.drawImage(im,-500*s,-264/682*im.naturalHeight*s,im.naturalWidth*s,im.naturalHeight*s);ctx.restore()}ctx.restore()}
+   ctx.save();ctx.globalCompositeOperation='lighter';const q=ctx.createRadialGradient(W/2,yy,0,W/2,yy,R*(1+p));q.addColorStop(0,`rgba(190,250,255,${p*.95})`);q.addColorStop(.5,`rgba(50,190,255,${p*.5})`);q.addColorStop(1,'rgba(0,90,255,0)');ctx.fillStyle=q;ctx.fillRect(0,0,W,H)
+   ctx.strokeStyle='#bff6ff';for(let i=0;i<p*50;i++){const a=rnd(0,7),r=R+rnd(.1,1)*500,L=rnd(40,160)*p;ctx.globalAlpha=rnd(.1,.6);ctx.lineWidth=rnd(1,3);ctx.beginPath();ctx.moveTo(W/2+Math.cos(a)*r,yy+Math.sin(a)*r);ctx.lineTo(W/2+Math.cos(a+.16)*(r-L),yy+Math.sin(a+.16)*(r-L));ctx.stroke()}
+   ctx.restore();if(p>.86){ctx.fillStyle=`rgba(200,250,255,${(p-.86)*7})`;ctx.fillRect(0,0,W,H)}}],
 ]
 let cutT=0,cutI=0,shotT=0
 function endCut(){if(phase!=='cut')return;phase='scan';puffs.length=0;$('main').classList.remove('cut');reveal=0;say(LV===0?'HOLD on the ground: a bomb robot goes there and charges. LET GO: BOOM!':LV===1?'Orange is lava. Keep it away from the ore!':'Pink dots are creatures. Big booms wake them up!',5)
@@ -434,7 +460,7 @@ function cut(dt,t){
 
 // ══ 레이더 화면 ══
 function drawOre(o,t){
- const col=o.gem?K.glow:ORE[o.k].col,S=o.gem?46:38
+ const col=o.gem?K.glow:ORE[o.k].col,S=(o.gem?46:38)*(o.state==='in'?1-.6*Math.min(1,o.p):1)
  ctx.save();ctx.translate(o.x,o.y);ctx.globalAlpha=.5-.5*((t*.8+o.c*.13)%1);ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,10+22*((t*.8+o.c*.13)%1),0,7);ctx.stroke()
  ctx.globalAlpha=1;ctx.rotate(o.rot);ctx.shadowColor=col;ctx.shadowBlur=14
  if(ready(oreImg))ctx.drawImage(oreImg,(o.gem?4:o.k)*128,0,128,128,-S/2,-S/2,S,S);else{ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,0,9,0,7);ctx.fill()}
@@ -471,7 +497,7 @@ function drawBot(t){
 // 레이더에 잡힌 모습의 채굴선: 시안 윤곽 + 가로 주사선 (그림에서 한 번만 만들어 둠)
 let holo=null
 function makeHolo(){
- const im=ART['mine-ship'],w=im.naturalWidth,h=im.naturalHeight,c=document.createElement('canvas'),P=20;c.width=w+P*2;c.height=h+P*2;const x=c.getContext('2d')
+ const im=ART['miner1-right'],w=im.naturalWidth,h=im.naturalHeight,c=document.createElement('canvas'),P=20;c.width=w+P*2;c.height=h+P*2;const x=c.getContext('2d')
  for(let i=0;i<16;i++){const a=i/16*Math.PI*2;x.drawImage(im,P+Math.cos(a)*7,P+Math.sin(a)*7)}   // 바깥 윤곽
  x.globalCompositeOperation='source-in';x.fillStyle='#8ff4ff';x.fillRect(0,0,c.width,c.height)
  x.globalCompositeOperation='destination-out';x.drawImage(im,P,P)
@@ -483,11 +509,11 @@ function makeHolo(){
  x.globalCompositeOperation='source-over';x.drawImage(k,P,P);holo={c,P,w,h}
 }
 function drawHolo(x,y,w,rot,thrust,t){
- if(!ready(ART['mine-ship']))return drawShip(x,y,w,rot,thrust,t)
+ if(!ready(ART['miner1-right']))return drawShip(x,y,w,rot,thrust,t)
  if(!holo)makeHolo()
  const s=w/holo.w,sweep=((t*260)%(W+300)-150-x)/w   // 레이더 선이 지나간 직후 더 밝음
  ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.globalAlpha=.82+(sweep>0&&sweep<1?.18:0)+.04*Math.sin(t*30);ctx.shadowColor='#29cff4';ctx.shadowBlur=14
- if(thrust>0){ctx.fillStyle='#8ff4ff';for(const f of [-.117,.246])for(let i=0;i<4;i++)ctx.fillRect(w*f-6+i,w*.1+((t*160+i*11)%44)*thrust,12-i*2,3)}
+ if(thrust>0){ctx.fillStyle='#8ff4ff';for(const f of [-.02,.1])for(let i=0;i<4;i++)ctx.fillRect(w*f-6+i,w*.16+((t*160+i*11)%44)*thrust,12-i*2,3)}
  ctx.drawImage(holo.c,-w/2-holo.P*s,-holo.h*s/2-holo.P*s,holo.c.width*s,holo.c.height*s);ctx.restore()
 }
 // 땅 위 풍경도 레이더 색으로 바꿔 둠
@@ -536,9 +562,11 @@ function game(dt,t){
  // 흡입 바람 + 채굴선
  const sx=ship.nx+SW*NOZ,sy=GY-SH/2+2-ship.lift*160
  const linked=ores.some(o=>o.state==='suck'||o.state==='in')
- if(phase==='play'&&!over){ctx.save();ctx.globalCompositeOperation='lighter';const q=ctx.createRadialGradient(ship.nx,GY,0,ship.nx,GY,linked?70:34);q.addColorStop(0,'#8ff4ffbb');q.addColorStop(1,'#29cff400');ctx.fillStyle=q;ctx.fillRect(ship.nx-70,GY-70,140,140);ctx.restore()}
+ if(phase==='play'&&!over){ctx.save();ctx.globalCompositeOperation='lighter';const [mx,my]=MOUTH(),pw=linked?1:.45,q=ctx.createLinearGradient(ship.nx,GY+6,mx,my);q.addColorStop(0,`rgba(143,244,255,${.05*pw})`);q.addColorStop(1,`rgba(143,244,255,${.6*pw})`)
+  ctx.fillStyle=q;ctx.beginPath();ctx.moveTo(ship.nx-38,GY);ctx.quadraticCurveTo(ship.nx-26,my+6,mx,my-SH*.24);ctx.lineTo(mx,my+SH*.24);ctx.quadraticCurveTo(ship.nx+20,my+30,ship.nx+38,GY);ctx.fill()
+  ctx.fillStyle='#c9fbff';for(let i=0;i<(linked?16:7);i++){const p=(t*(linked?1.5:.7)+i*.137)%1,u=1-p,x0=ship.nx+Math.sin(i*7)*34;ctx.globalAlpha=p*.9;ctx.fillRect(u*u*x0+2*u*p*(ship.nx-20)+p*p*mx,u*u*GY+2*u*p*(my+8+Math.sin(i*5)*14)+p*p*my,3,3)}ctx.restore()}
  if(over&&ship.lift<.5)puff(sx+rnd(-60,60),GY,rnd(-400,400),rnd(-60,0),26,'150,158,168',.35)
- drawHolo(sx+(linked?rnd(-1,1):0),sy+Math.sin(ship.gulp*9)*3,SW,clamp(ship.vx/330,-1,1)*.05,over?1:Math.min(1,Math.abs(ship.vx)/300)*.5,t)
+ drawHolo(sx+(linked?rnd(-1,1):0),sy+Math.sin(ship.gulp*9)*3-Math.abs(Math.sin(t*13))*Math.min(4,Math.abs(ship.vx)/70),SW,clamp(ship.vx/330,-1,1)*.05,over?1:0,t)
  drawPuffs(dt)
  for(let i=rings.length-1;i>=0;i--){const p=rings[i];p.life-=dt;if(p.life<=0){rings.splice(i,1);continue}p.r+=260*dt;ctx.save();ctx.globalAlpha=p.life*2;ctx.strokeStyle='#ffb36a';ctx.lineWidth=5;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.stroke();ctx.restore()}
  for(let i=bits.length-1;i>=0;i--){const p=bits[i];p.life-=dt;if(p.life<=0){bits.splice(i,1);continue}p.vy+=500*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;ctx.fillStyle=`rgba(80,150,165,${Math.min(1,p.life*2)})`;ctx.fillRect(p.x,p.y,p.s,p.s*.7)}
