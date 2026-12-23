@@ -12,6 +12,7 @@ a:hover,button:hover,:focus-visible{filter:brightness(1.5);outline:1px solid #7c
 span{background:#021524e8;border-bottom:2px solid currentColor;padding:.22em .75em;text-shadow:0 0 8px;box-shadow:0 0 14px #29cff43d}
 #chart{left:43%;top:76%;width:14%;height:24%;background:radial-gradient(ellipse,#67eaff40,transparent 65%)}
 #cargo,#ship{top:82%;width:13%;height:18%}#cargo{left:8.5%}#ship{right:7.5%}
+#upgrade{left:64%;top:85%;width:11%;height:15%}
 #refinery{left:21.5%;top:85%;width:9%;height:15%}
 #ship.alert{color:#ff786a;background:radial-gradient(ellipse,#ff1b10a8,transparent 70%);animation:alarm 1s infinite alternate}
 #ship.alert:before{content:'';position:absolute;top:30%;width:1.3cqw;height:1.3cqw;border-radius:100%;background:#fff;box-shadow:0 0 6px 4px red,0 0 28px 14px red}
@@ -27,12 +28,13 @@ text{fill:#cefbff;font:18px monospace;letter-spacing:2px}
 {const q=new URLSearchParams(location.search),keys=['voyage1','capturePending','mineLevel'];try{
  if(q.has('new')&&!sessionStorage.newGame){const old={};for(const k of keys)if(localStorage[k]!=null)old[k]=localStorage[k];if(old.voyage1&&!localStorage.oldSave)localStorage.oldSave=JSON.stringify(old);keys.forEach(k=>localStorage.removeItem(k));sessionStorage.newGame=1}
  if(q.has('old')&&localStorage.oldSave){keys.forEach(k=>localStorage.removeItem(k));Object.assign(localStorage,JSON.parse(localStorage.oldSave));localStorage.removeItem('oldSave');sessionStorage.removeItem('newGame')}}catch{}}
-</script><main><canvas id="sky"></canvas><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
+</script><script src="ship-data.js"></script><main><canvas id="sky"></canvas><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
 <a id="cargo" href="salvage-board.html"><span>MINE</span></a>
 <script>// 채굴선이 싣고 온 광석이 있으면 버튼을 UNLOAD(내리기)로 바꾸고 반짝임
 addEventListener("pageshow",()=>{let n=0;try{n=JSON.parse(localStorage.capturePending||"{}").cargo?.length||0}catch{}
  const a=document.querySelector("#cargo");a.classList.toggle("full",n>0);a.firstElementChild.textContent=n?"UNLOAD "+n:"MINE"})</script>
 <a id="refinery" href="salvage-board.html#refinery"><span>REFINE</span></a>
+<a id="upgrade" href="upgrade.html"><span>UPGRADE</span></a>
 <button id="chart"><span>MAP</span></button>
 <a id="ship" href="repair-board.html"><span></span></a>
 <section hidden>
@@ -64,18 +66,18 @@ function statusLight(){
 // 함선 에너지 = 저장된 에너지 - 아직 안 빠진 채굴 사용량. 100 밑이면 빨강
 // 이동 에너지: 난 거리 1마다 1(별까지 연습 약 25, 본게임 약 45~55). 쓴 만큼 capturePending.energy에 쌓고 분류·정제 화면이 저장에서 뺌
 let flown=0,fuelLeft=500
-function burnFuel(dist){
- flown+=dist;if(flown<1)return
- const n=Math.min(Math.floor(flown),fuelLeft);flown%=1
+function burnFuel(dist){flown+=dist;if(flown<1)return;const n=Math.floor(flown);flown%=1;useEnergy(n)}
+function useEnergy(want){
+ const n=Math.min(want,fuelLeft)
  if(n>0){const p=JSON.parse(localStorage.capturePending||'{"energy":0,"metals":[]}');p.energy=(p.energy||0)+n;localStorage.capturePending=JSON.stringify(p);fuelGauge()
   if(fuelLeft<100&&fuelLeft+n>=100)say('Energy is low! Refine ore to get more.',4,3)
   if(!fuelLeft)say('No energy! We can only fly slowly.',4,5)}
 }
 function fuelGauge(){
  const v=JSON.parse(localStorage.voyage1||'{}'),p=JSON.parse(localStorage.capturePending||'{}')
- const e=Math.max(0,(v.ev?v.power||0:Math.max(500,v.power||0))-(p.energy||0)),f=document.querySelector('#fuel')
+ const top=maxPower(v),e=Math.max(0,powerNow(v)-(p.energy||0)),f=document.querySelector('#fuel')
  fuelLeft=e
- if(!f)return;f.classList.toggle('low',e<100);f.querySelector('u').style.width=e/10+'%';f.querySelector('b').textContent=e+(e<100?' LOW':' / 1000')
+ if(!f)return;f.classList.toggle('low',e<100);f.querySelector('u').style.width=e/top*100+'%';f.querySelector('b').textContent=e+(e<100?' LOW':' / '+top)
 }
 onpageshow=onstorage=()=>{statusLight();fuelGauge()};statusLight()
 // ── 조종(비행기식): W 상승 · S 하강 · A/D 선회 · Q 속도 올리기 · E 속도 내리기 · Space 광선 (방향키도 상승·하강·선회) ──
@@ -84,7 +86,10 @@ const CX=800,CY=300,FOCAL=520,SPREAD=3.2
 const KEYS={w:'faster',arrowup:'faster',s:'slower',arrowdown:'slower',a:'left',arrowleft:'left',d:'right',arrowright:'right',' ':'fire'}
 const held={climb:false,dive:false,left:false,right:false,faster:false,slower:false,fire:false}
 const ship={speed:.06,turn:0,roll:0,pitch:0,hull:100,heat:0,overheat:false,score:0,shake:0,cool:0,down:0}
-const MAX_FWD=1
+// 단 장비(업그레이드 창에서 고름). 엔진 속도·선회 1 = 중간
+const save0=readSave(),gear=gearOf(save0),ENG=ENGINES[gear.engine],GUN=WEAPONS[gear.weapon]
+const MAX_FWD=ENG.speed,FUEL=ENG.fuel*(hasCrew(save0,'pilot')?.85:1)
+let shield=gear.shield,shieldT=0,shieldFlash=0
 function setKey(e,down){
  const k=KEYS[e.key?.toLowerCase()]
  if(!k||!map.hidden)return
@@ -346,6 +351,7 @@ hudCss.textContent=`
 #hull .bar i{flex:1;height:.75cqw;background:linear-gradient(#bffcff,#2fc6e6);box-shadow:0 0 6px #29cff4}
 #hull .bar i.off{background:#0b2a37;box-shadow:none}
 #hull.low .bar i{background:linear-gradient(#ffc4b6,#e6452f);box-shadow:0 0 6px #ff3b1f}
+#shield{left:66.5%;top:6.3%;font:bold .9cqw monospace;letter-spacing:.1em;white-space:nowrap}#shield i{display:inline-block;width:1.3cqw;height:.75cqw;margin-left:.3cqw;border:1px solid #6fefff}#shield i.f{background:#4fe3ff;box-shadow:0 0 6px #29cff4}
 #keys{left:50%;top:10.6%;transform:translateX(-50%);font-size:.72cqw;opacity:.55;white-space:nowrap}
 #sub{left:50%;top:15.5%;transform:translateX(-50%);width:max-content;max-width:33cqw;font:bold 1.05cqw sans-serif;color:#eaffff;background:#010a12c4;padding:.35cqw .9cqw;border-left:3px solid #ffc860;opacity:0;transition:opacity .25s;text-align:center}
 #sub.on,#comm.on{opacity:1}
@@ -378,12 +384,13 @@ document.head.append(hudCss)
 mainEl.insertAdjacentHTML('beforeend',`
 <div class="hud" id="dmg"></div>
 <div class="hud" id="hull"><i class="ic"></i>HULL<div class="bar">${'<i></i>'.repeat(10)}</div></div>
+<div class="hud" id="shield"></div>
 <div class="hud" id="keys">MOUSE aim · CLICK fire · W/S speed · A/D turn · SPACE fire</div>
 <div class="hud" id="sub"></div>
 <div class="hud" id="comm"><div class="face"><iframe id="reinaFeed" tabindex="-1" title="Reina radio"></iframe></div><div class="side"><span><i class="ic i4"></i>REINA<br>RADIO</span><div class="wave">${[1,2,3,4,5,6].map(n=>`<i style="animation-delay:-${n*.13}s"></i>`).join('')}</div></div></div>
 <div class="hud" id="thrust"><div class="ring"></div><b>0</b><small><i class="ic i2"></i>LIGHT SPEED</small><small style="margin-top:.2cqw" id="alt">ALT 0</small></div>
 <div class="hud" id="fuel"><small>⚡ ENERGY</small><i><u></u></i><b></b></div>
-<div class="hud" id="weapon"><i class="ic i3"></i>LASER<div class="heat"><i></i></div><span id="wstate">READY</span><br>HITS <b id="score">0</b></div>`)
+<div class="hud" id="weapon"><i class="ic i3"></i>${GUN.name}<div class="heat"><i></i></div><span id="wstate">READY</span><br>HITS <b id="score">0</b></div>`)
 mainEl.append(map)   // 지도는 HUD 위에
 const $h=id=>document.getElementById(id)
 const hullBars=[...document.querySelectorAll('#hull .bar i')]
@@ -409,9 +416,34 @@ function say(text,sec=4,state=1){
 setTimeout(()=>say('Captain, rocks ahead! Aim and press SPACE to fire!',5),2600)
 const lines={hit:['Hit! Nice.','One more down!','Clean shot, captain.'],
  crash:['Crash! The hull got hit.','Ouch, a big one hit us!','Careful, the hull is getting weak.'],
- hot:'Laser is too hot! Let it cool.'}
+ hot:'Weapon is too hot! Let it cool.'}
 const pick=a=>a[Math.floor(Math.random()*a.length)]
 let hitCount=0
+const shots=[]
+function hurt(a,n){
+ const p=rockScreen(a);a.hp-=n;a.flash=.08
+ for(let i=0;i<5;i++)sparks.push({x:p.sx,y:p.sy,vx:(Math.random()-.5)*160,vy:(Math.random()-.5)*160,life:.25,max:.25,c:'#bff8ff',s:2})
+ if(a.hp>0)return
+ boom(p.sx,p.sy,p.R,a.tone);ship.score+=Math.round(a.r*300);hitCount++
+ if(hitCount%3===1)say(pick(lines.hit),2.2,3)
+ Object.assign(a,newRock(ROCK_FAR*(.9+Math.random()*.1)));for(const s of shots)if(s.rock===a)s.rock=null
+}
+// 날아가는 탄: 우주 좌표로 움직임. 미사일 = 겨눈 쪽으로 곧장, 유도탄 = 운석을 따라감. 닿으면 둘레까지 터짐
+function flyShots(dt,turnWith,move){
+ for(let i=shots.length-1;i>=0;i--){
+  const s=shots[i];s.t+=dt
+  if(s.rock){const a=s.rock,l=Math.hypot(a.x-s.x,a.y-s.y,a.z-s.z)||1,v=(GUN.speed+s.t*2)*dt;s.x+=(a.x-s.x)/l*Math.min(l,v);s.y+=(a.y-s.y)/l*Math.min(l,v);s.z+=(a.z-s.z)/l*Math.min(l,v)}
+  else{const v=(GUN.speed+s.t*2)*dt;s.z+=v;const k=Math.min(1,dt*7);s.x+=s.dx*v+(s.dx*s.z-s.x)*k;s.y+=s.dy*v+(s.dy*s.z-s.y)*k}
+  s.z-=move
+  const o={x:s.x,y:s.y,z:s.z};turnWith(o);Object.assign(s,o);if(!s.rock){const d={x:s.dx,y:s.dy,z:1};turnWith(d);s.dx=d.x/d.z;s.dy=d.y/d.z}
+  const hit=rocks.find(a=>Math.hypot(a.x-s.x,a.y-s.y,(a.z-s.z)*.6)<a.r+.07)
+  if(s.z<.06||s.z>ROCK_FAR||s.t>4){shots.splice(i,1);continue}
+  const x=CX+s.x/s.z*FOCAL,y=CY+s.y/s.z*FOCAL,R=Math.max(2,5/s.z)
+  if(hit){shots.splice(i,1);boom(x,y,Math.max(24,GUN.blast*FOCAL/s.z*.5),'#ffb057');for(const a of [...rocks])if(a===hit||Math.hypot(a.x-s.x,a.y-s.y,a.z-s.z)<GUN.blast+a.r)hurt(a,GUN.dmg);continue}
+  sparks.push({x,y,vx:(Math.random()-.5)*30,vy:30+Math.random()*30,life:.35,max:.35,c:gear.weapon==='homing'?'#7ff6ff':'#ff9a3a',s:Math.min(7,R)})
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.shadowBlur=18;ctx.shadowColor=ctx.fillStyle=gear.weapon==='homing'?'#7ff6ff':'#ffb057';ctx.beginPath();ctx.arc(x,y,Math.min(16,R),0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,Math.min(7,R*.45),0,7);ctx.fill();ctx.restore()
+ }
+}
 
 let last=performance.now()
 function fly(now){
@@ -432,8 +464,8 @@ function fly(now){
  const wantPitch=-my
  ship.pitch+=(wantPitch-ship.pitch)*Math.min(1,4*dt)
  if(!fuelLeft)ship.speed=Math.min(ship.speed,Math.max(.6,ship.speed-.8*dt))   // 에너지 0 = 느리게만(0.6). 별까지는 갈 수 있음
- burnFuel(ship.speed*1.6*dt)
- const move=ship.speed*1.6*dt, yaw=ship.turn*.9*dt, pitchRate=ship.pitch*.7*dt
+ burnFuel(ship.speed*1.6*dt*FUEL)
+ const move=ship.speed*1.6*dt, yaw=ship.turn*.9*ENG.turn*dt, pitchRate=ship.pitch*.7*ENG.turn*dt
  heading+=yaw;elevation+=pitchRate
  // 우주선이 돈 만큼 주변 물체(먼지·소행성)를 반대로 돌림: 거리와 상관없이 하늘과 같은 각도
  const cyw=Math.cos(yaw),syw=Math.sin(yaw),cp=Math.cos(pitchRate),sp=Math.sin(pitchRate)
@@ -442,7 +474,7 @@ function fly(now){
  // 흔들림(충돌)
  ship.shake=Math.max(0,ship.shake-dt*1.3)
  // 충돌 흔들림: 처음엔 크게 쾅, 점점 잦아듦(제곱) + 살짝 비틀림. 전속력에선 선체가 살짝 떨림
- const sh=ship.shake*ship.shake*60+Math.max(0,ship.speed-.85)*10,rotSh=ship.shake*ship.shake*2.2
+ const sh=ship.shake*ship.shake*60+Math.min(.15,Math.max(0,ship.speed-.85))*10,rotSh=ship.shake*ship.shake*2.2
  mainEl.style.transform=sh>.3?`translate(${(Math.random()-.5)*sh}px,${(Math.random()-.5)*sh}px) rotate(${(Math.random()-.5)*rotSh}deg)`:''
  ctx.clearRect(0,0,1600,900)
  ctx.save()
@@ -474,7 +506,7 @@ function fly(now){
  }
  ctx.globalAlpha=1
  // 전속력(60% 넘으면 점점) 빛줄기: 가운데는 비우고 양옆·위아래 가장자리로 길게 지나감
- const wk=Math.max(0,(ship.speed-.6)/.4)
+ const wk=Math.min(1,Math.max(0,(ship.speed-.6)/.4))
  if(wk>0){
   ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round'
   for(const w of warp){
@@ -509,6 +541,7 @@ function fly(now){
   const {sx,sy,R}=rockScreen(a)
   if(a.z<.09){   // 코앞까지 옴: 조준 근처면 충돌
    if(Math.abs(sx-CX)<R*.8&&Math.abs(sy-CY)<R*.8&&!ship.down){
+    if(shield>0){shield--;shieldT=0;shieldFlash=.6;ship.shake=.45;say(shield?'Shield held! '+shield+' left.':'Shield is down! Be careful.',2.6,shield?3:5);Object.assign(a,newRock(ROCK_FAR*(.9+Math.random()*.1)));continue}   // 보호막이 대신 맞음
     ship.hull=Math.max(0,ship.hull-Math.round(6+a.r*90));ship.shake=Math.min(1.2,.75+a.r*5);ship.speed*=.7   // 큰 운석일수록 세게, 부딪히면 속도도 떨어짐
     $h('dmg').style.opacity=1;setTimeout(()=>$h('dmg').style.opacity=0,350)
     say(pick(lines.crash),3,5)
@@ -529,27 +562,29 @@ function fly(now){
  ship.heat=Math.max(0,ship.heat-(ship.overheat?28:38)*dt)
  if(ship.overheat&&ship.heat<25){ship.overheat=false}
  if(held.fire&&!ship.cool&&!ship.overheat){
-  ship.cool=.12;ship.heat+=7
+  ship.cool=GUN.cool;ship.heat+=GUN.heat
   if(ship.heat>=100){ship.heat=100;ship.overheat=true;say(lines.hot,2.5,9)}
-  let tx=rx,ty=ry
-  if(aimed){
-   const p=rockScreen(aimed);tx=p.sx;ty=p.sy
-   aimed.hp--;aimed.flash=.08
-   for(let i=0;i<5;i++)sparks.push({x:tx,y:ty,vx:(Math.random()-.5)*160,vy:(Math.random()-.5)*160,life:.25,max:.25,c:'#bff8ff',s:2})
-   if(aimed.hp<=0){
-    boom(p.sx,p.sy,p.R,aimed.tone)
-    ship.score+=Math.round(aimed.r*300);hitCount++
-    if(hitCount%3===1)say(pick(lines.hit),2.2,3)
-    Object.assign(aimed,newRock(ROCK_FAR*(.9+Math.random()*.1)))
-   }
+  if(gear.weapon==='laser'){
+   let tx=rx,ty=ry
+   if(aimed){const p=rockScreen(aimed);tx=p.sx;ty=p.sy;hurt(aimed,GUN.dmg)}
+   beams.push({tx,ty,life:.09,side:beams.length%2})
+  }else if(gear.weapon==='scatter'){   // 산탄: 조각마다 따로 맞음. 가까운 운석만
+   for(let i=0;i<GUN.pellets;i++){
+    const an=i*2.4,d=GUN.spread*Math.sqrt(i/GUN.pellets),x=rx+Math.cos(an)*d,y=ry+Math.sin(an)*d
+    let best=null;for(const a of rocks)if(a.z<GUN.range){const p=rockScreen(a);if(Math.hypot(p.sx-x,p.sy-y)<p.R+12&&(!best||a.z<best.z))best=a}
+    if(best)hurt(best,GUN.dmg);beams.push({tx:x,ty:y,life:.09,side:i%2,thin:1})}
+  }else{   // 미사일·유도탄: 날아가는 물체
+   const side=shots.n=(shots.n||0)+1,dx=(rx-CX)/FOCAL,dy=(ry-CY)/FOCAL
+   const near=()=>{let b=null,bd=260;for(const a of rocks){const p=rockScreen(a),d=Math.hypot(p.sx-rx,p.sy-ry);if(d<bd){bd=d;b=a}}return b}
+   shots.push({x:side%2?.12:-.12,y:.09,z:.13,dx,dy,t:0,rock:gear.weapon==='homing'?aimed||near():null})
   }
-  beams.push({tx,ty,life:.09,side:beams.length%2})
  }
+ flyShots(dt,turnWith,move)
  for(let i=beams.length-1;i>=0;i--){
   const b=beams[i];b.life-=dt;if(b.life<=0){beams.splice(i,1);continue}
   const gx=b.side?1530:69,gy=603   // 광선은 앞 유리 좌우 끝(아래 모서리)에서 나감
   ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=b.life/.09
-  for(const [w,c] of [[16,'#1fb8ff55'],[7,'#7ff6ffcc'],[2.5,'#ffffff']]){
+  for(const [w,c] of b.thin?[[3,'#ffb05799'],[1.2,'#ffffff']]:[[16,'#1fb8ff55'],[7,'#7ff6ffcc'],[2.5,'#ffffff']]){
    ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(b.tx,b.ty);ctx.stroke()}
   ctx.fillStyle='#bff8ff';ctx.beginPath();ctx.arc(gx,gy,14,0,7);ctx.fill()
   ctx.restore()
@@ -565,6 +600,10 @@ function fly(now){
  }
  ctx.restore()
  ctx.restore()
+ if(gear.shield){shieldT+=dt;if(shield<gear.shield&&shieldT>=SHIELD_SEC){shield++;shieldT=0;shieldFlash=.35}
+  shieldFlash=Math.max(0,shieldFlash-dt)
+  if(shieldFlash){ctx.save();ctx.globalCompositeOperation='lighter';const f=shieldFlash/.6,sg=ctx.createRadialGradient(CX,CY+60,260,CX,CY+60,820);sg.addColorStop(0,'#29cff400');sg.addColorStop(.8,'#4fe3ff');sg.addColorStop(1,'#29cff400');ctx.globalAlpha=f*.6;ctx.fillStyle=sg;ctx.fillRect(0,0,1600,740);ctx.restore()}
+  $h('shield').innerHTML='SHIELD '+'<i class=f></i>'.repeat(shield)+'<i></i>'.repeat(gear.shield-shield)}
  // 조준점: 목표가 겹치면 주황으로 바뀜
  const lock=!!aimed
  ctx.save();ctx.strokeStyle=lock?'#ffb057':'#6fefff';ctx.shadowColor=lock?'#ff7a1f':'#29cff4';ctx.shadowBlur=10;ctx.globalAlpha=.85;ctx.lineWidth=2.5
@@ -574,9 +613,9 @@ function fly(now){
  for(const side of [-1,1]){ctx.beginPath();ctx.arc(rx,ry,130,side>0?-.45:Math.PI-.45,side>0?.45:Math.PI+.45);ctx.stroke()}
  ctx.restore()
  // 선체가 다 닳으면 응급 복구
- if(ship.hull<=0&&!ship.down){ship.down=1;say('Hull danger! Repair team is fixing it…',3);setTimeout(()=>{ship.hull=100;ship.down=0},3000)}
+ if(ship.hull<=0&&!ship.down){ship.down=1;useEnergy(HULL_FIX);say('Hull broke! The fix takes '+HULL_FIX+' energy.',3.5,5);setTimeout(()=>{ship.hull=100;ship.down=0},3000)}
  // HUD 갱신
- const pct=Math.round(ship.speed*100)
+ const pct=Math.round(ship.speed/MAX_FWD*100)
  $h('thrust').firstElementChild.style.setProperty('--p',pct)
  $h('thrust').querySelector('b').textContent=(ship.speed*.9).toFixed(2)+'c'   // 빛의 속도 기준, 전속력 0.90c
  $h('alt').textContent='ALT '+Math.round(elevation*1000)+(ship.pitch>.15?' ▲':ship.pitch<-.15?' ▼':'')
