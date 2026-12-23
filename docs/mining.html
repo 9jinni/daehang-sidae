@@ -73,8 +73,11 @@ $('title').textContent='GROUND RADAR · '+K.name+(EASY.tag?' · '+EASY.tag:'')
 const save=JSON.parse(localStorage.voyage1||'{}'),pending=JSON.parse(localStorage.capturePending||'{"energy":0,"metals":[]}')
 const BOTS=hasCrew(save,'miner')?2:0   // 선실의 광부 = 폭탄 로봇 +2
 // 채굴 한 번의 기본 에너지 = 함선 30 + 선착장 소형선마다(채굴선 50, 전투기·정찰선 20)
-const GEAR=gearOf(save),SHIP_E=30,LAUNCH=SHIP_E+fleetEnergy(GEAR),HELPERS=fleetCount(GEAR,'miner')-1
-let energy=Math.max(0,powerNow(save)-pending.energy),used=0
+const GEAR=gearOf(save),SHIP_E=30,HAVE=Math.max(0,powerNow(save)-pending.energy)
+// 도우미 채굴선은 에너지가 되는 만큼만 나감. 내 폭발에 쓸 100은 남겨 둠
+const HELPERS_ALL=fleetCount(GEAR,'miner')-1,BASE_E=SHIP_E+fleetEnergy(GEAR)-HELPERS_ALL*SMALL.miner.energy
+const HELPERS=clamp(Math.floor((HAVE-BASE_E-100)/SMALL.miner.energy),0,HELPERS_ALL),LAUNCH=BASE_E+HELPERS*SMALL.miner.energy
+let energy=HAVE,used=0
 const BITE_E=40
 function spend(n){const v=Math.min(energy,n);energy-=v;used+=v}
 spend(LAUNCH)

@@ -20,10 +20,25 @@ const CREW={
  pilot:{name:'PILOT',note:'Fly energy -15%'}
 }
 const CREW_PRICE=8000
-// n번째 값 = base × n
-const LEVELS={cabin:{max:3,base:10000}}
-// 선착장: 자리 수만큼 소형선을 세움. 첫 자리 = 처음 받은 1인승 채굴선(못 팖). n번째로 늘리는 값 = base × n
-const DOCK={start:1,max:5,base:15000},SELL_RATE=.5
+// 전함 몸: 긴 프레임. 뒤로 한 마디(len), 위로 한 층(deck)씩 돈으로 늘림. n번째 값 = base × n
+// 한 마디·한 층마다 옆 칸 2개, 맨 위층에만 마디마다 위 칸 1개
+const FRAME={len:{start:3,max:8,base:20000},decks:{start:1,max:3,base:60000}}
+// 부품: at = 붙는 자리(s 옆, t 위), n번째 값 = base × n, max = 최대 개수
+const PARTS={
+ hangar:{name:'HANGAR',at:'s',base:15000,max:9,note:'+1 place for a small ship'},
+ cabin:{name:'CABIN',at:'s',base:10000,max:4,note:'+1 seat for the crew'},
+ cell:{name:'POWER CELL',at:'s',base:8000,max:48,energy:200,note:'+200 max energy'},
+ turret:{name:'TURRET',at:'t',base:12000,max:8,cool:2.4,dmg:1,note:'Shoots near rocks by itself'},
+ gen:{name:'SHIELD CORE',at:'t',base:15000,max:8,hits:1,need:1,note:'+1 shield hit, needs 1 output'},
+ cooler:{name:'COOLER',at:'t',base:10000,max:8,cool:.12,note:'Weapon cools 12% faster'}
+}
+const SELL_RATE=.5
+const slotOrder=(a,b)=>{const k=s=>{const p=s.split(':').map(Number);return s[0]==='t'?1e6+p[1]:p[1]*1e4+p[2]*10+p[3]};return k(a)-k(b)}
+// 지금 프레임의 모든 칸 이름: 아래층부터, 머리 쪽부터
+const frameSlots=f=>{const r=[];for(let d=0;d<f.decks;d++)for(let i=0;i<f.len;i++)r.push(`s:${d}:${i}:0`,`s:${d}:${i}:1`);for(let i=0;i<f.len;i++)r.push('t:'+i);return r}
+const partCount=(g,k)=>Object.values(g.frame.parts).filter(x=>x===k).length
+// 덩치 대가: 1 = 처음 배. 클수록 회전은 나누고 이동 에너지는 곱함
+const shipWeight=g=>1+.04*(g.frame.len-3)+.08*(g.frame.decks-1)+.006*Object.keys(g.frame.parts).length
 // energy = 채굴 한 번 나갈 때마다 드는 에너지
 // 전투기는 선착장에서 기다리다 출격 명령(F)을 받을 때만 나감: sortie = 출격 한 번 에너지(한 대), stay = 나가 있는 초, rest = 돌아와 준비하는 초
 const SMALL={
@@ -47,24 +62,37 @@ const BATTERIES={
  turbo:{name:'TURBO',energy:800,output:11,price:25000,note:'Strong output, small tank'},
  fusion:{name:'FUSION',energy:1700,output:11,price:80000,note:'Big tank, strong output'}
 }
+// 보호막 물건 + 위에 붙인 보호막 장치. 보호막 물건이 없어도 장치만으로 14초짜리 보호막이 생김
+function shieldOf(g){const s=SHIELDS[g.shield],n=partCount(g,'gen');return{...s,hits:s.hits+n*PARTS.gen.hits,need:s.need+n*PARTS.gen.need,sec:s.sec||(n?14:0)}}
 // 균형: 출력이 보호막이 먹는 양보다 모자라면 그만큼 늦게 참. 남는 출력은 무기를 식힘(남는 출력 5 = 보통, 1마다 ±6%)
 function balance(g){
- const s=SHIELDS[g.shield],out=BATTERIES[g.battery].output,spare=Math.max(0,out-s.need)
- return{out,need:s.need,spare,sec:s.hits?s.sec/Math.min(1,out/s.need):0,cool:1+.06*(spare-5)}
+ const s=shieldOf(g),out=BATTERIES[g.battery].output,spare=Math.max(0,out-s.need)
+ return{out,need:s.need,spare,sec:s.hits?s.sec/Math.min(1,out/s.need):0,cool:1+.06*(spare-5)+PARTS.cooler.cool*partCount(g,'cooler')}
 }
 const readSave=()=>{try{return JSON.parse(localStorage.voyage1||'{}')||{}}catch{return {}}}
+// 저장된 프레임 확인. 프레임이 없던 옛 저장은 사 둔 선착장 자리·선실을 부품으로 바꾸고, 모자라면 마디를 늘려 줌
+function frameOf(g){
+ const c=(n,F)=>Math.max(F.start,Math.min(F.max,n||F.start)),parts={}
+ if(!g.frame){
+  const have=[...Array(Math.max(0,Math.min(4,(g.dock||1)-1))).fill('hangar'),...Array(Math.max(0,Math.min(3,g.cabin||0))).fill('cabin')]
+  const f={len:Math.max(3,Math.ceil(have.length/2)),decks:1};frameSlots(f).slice(0,have.length).forEach((s,i)=>parts[s]=have[i]);return{...f,parts}
+ }
+ const f={len:c(g.frame.len,FRAME.len),decks:c(g.frame.decks,FRAME.decks)},n={}
+ for(const s of frameSlots(f)){const k=(g.frame.parts||{})[s];if(PARTS[k]&&PARTS[k].at===s[0]&&(n[k]=(n[k]||0)+1)<=PARTS[k].max)parts[s]=k}
+ return{...f,parts}
+}
 function gearOf(v){
- const g=v.gear||{},lv=k=>Math.max(0,Math.min(LEVELS[k].max,g[k]||0)),own=new Set(['std','laser','none','basic',...(g.own||[])])
+ const g=v.gear||{},own=new Set(['std','laser','none','basic',...(g.own||[])])
  // 단계로 사던 옛 저장(숫자) → 비슷한 물건으로 바꿔 줌
  const old={shield:['none','light','guard','heavy'][g.shield],battery:g.battery>0?'tank':'basic'}
  if(typeof g.shield==='number')own.add(old.shield);if(typeof g.battery==='number')own.add(old.battery)
  const pick=(k,set,base)=>{const id=typeof g[k]==='number'?old[k]:g[k];return own.has(id)&&set[id]?id:base}
- const dock=Math.max(DOCK.start,Math.min(DOCK.max,g.dock||1)),fleet=['miner',...(g.fleet||[]).slice(1).filter(k=>SMALL[k])].slice(0,dock)
- const cabin=lv('cabin'),hired=(g.hired||[]).filter(k=>CREW[k])
- return{engine:own.has(g.engine)&&ENGINES[g.engine]?g.engine:'std',weapon:own.has(g.weapon)&&WEAPONS[g.weapon]?g.weapon:'laser',own:[...own],dock,fleet,cabin,battery:pick('battery',BATTERIES,'basic'),shield:pick('shield',SHIELDS,'none'),hired,crew:(g.crew||[]).filter(k=>hired.includes(k)).slice(0,cabin)}
+ const frame=frameOf(g),count=k=>partCount({frame},k),dock=1+count('hangar'),fleet=['miner',...(g.fleet||[]).slice(1).filter(k=>SMALL[k])].slice(0,dock)
+ const cabin=count('cabin'),hired=(g.hired||[]).filter(k=>CREW[k])
+ return{engine:own.has(g.engine)&&ENGINES[g.engine]?g.engine:'std',weapon:own.has(g.weapon)&&WEAPONS[g.weapon]?g.weapon:'laser',own:[...own],frame,dock,fleet,cabin,battery:pick('battery',BATTERIES,'basic'),shield:pick('shield',SHIELDS,'none'),hired,crew:(g.crew||[]).filter(k=>hired.includes(k)).slice(0,cabin)}
 }
 const fleetCount=(g,k)=>g.fleet.filter(x=>x===k).length
 const fleetEnergy=g=>g.fleet.reduce((s,k)=>s+SMALL[k].energy,0)
 const hasCrew=(v,k)=>gearOf(v).crew.includes(k)
-const maxPower=v=>BATTERIES[gearOf(v).battery].energy
+const maxPower=v=>{const g=gearOf(v);return BATTERIES[g.battery].energy+PARTS.cell.energy*partCount(g,'cell')}
 const powerNow=v=>Math.min(maxPower(v),v.ev?v.power||0:Math.max(500,v.power||0))   // 처음 500

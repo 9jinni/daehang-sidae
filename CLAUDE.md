@@ -88,3 +88,7 @@
   - 등급 = 잡은 비율(광물+보석)/(잡은+잃은). 결과는 `localStorage.capturePending`({energy, metals}) → 채굴반 열릴 때 저장에 합쳐 정제실에서 판매.
   - 단계 `localStorage.captureLevel`(성공 횟수): 0·1 연습(느린 파편·넓은 흡수·시간 넉넉·잡돌 적음), 2 이상 본게임.
 - 그림(Codex CLI, `art-in/make-capture-art.sh`): `capture-ores.webp`(128칸 6개: 시안·초록·보라·금 광물, 보석, 잡돌), `capture-arm.webp`(흡수 손, 위가 손가락), `capture-rock.webp`(바위 무늬, 칸을 pattern으로 채우고 겹·빛만큼 어둡게), `capture-signal.webp`(함교 신호 몸체, 우주 섬·잔해는 hue-rotate로 색만 바꿈).
+
+## 전함 몸 (프레임과 부품)
+- 규칙·숫자 `docs/ship-data.js`의 FRAME, PARTS. 저장 `voyage1.gear.frame = {len,decks,parts:{칸 이름:부품}}`. 그림은 `docs/ship-view.js`(회색 더미), 화면은 `upgrade.html`의 SHIP 칸. 자세한 표는 `함선설계.md`.
+- 선착장 자리(dock)와 선실(cabin) 수는 이제 부품 수에서 계산됨. 직접 저장하지 않음.
