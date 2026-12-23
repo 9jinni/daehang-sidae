@@ -3,10 +3,10 @@
 // 무기는 사서 갈아 끼움. 저장: voyage1.gear
 const ENGINE_MAX=12
 const ENGINES={
- std:{name:'STANDARD',speed:1,turn:1,fuel:1,price:6000,note:'Middle speed and turn'},
- racer:{name:'RACER',speed:1.4,turn:.7,fuel:1.2,price:10000,note:'Very fast, slow to turn'},
- agile:{name:'AGILE',speed:.75,turn:1.5,fuel:.85,price:10000,note:'Turns quick, flies slow'},
- master:{name:'MASTER',speed:1.3,turn:1.3,fuel:1,price:20000,note:'Fast and quick'}
+ std:{name:'STANDARD',speed:1,turn:1,fuel:1,price:4000,note:'Middle speed and turn'},
+ racer:{name:'RACER',speed:1.4,turn:.7,fuel:1.2,price:7000,note:'Very fast, slow to turn'},
+ agile:{name:'AGILE',speed:.75,turn:1.5,fuel:.85,price:7000,note:'Turns quick, flies slow'},
+ master:{name:'MASTER',speed:1.3,turn:1.3,fuel:1,price:14000,note:'Fast and quick'}
 }
 // cool = 쏘는 간격(초), heat = 한 발 열(100이면 과열), dmg = 한 발(조각) 피해
 const WEAPONS={
@@ -24,15 +24,15 @@ const CREW={
 const CREW_PRICE=8000
 // 전함 몸: 긴 프레임. 뒤로 한 마디(len), 위로 한 층(deck)씩 돈으로 늘림. n번째 값 = base × n
 // 한 마디·한 층마다 옆 칸 2개, 맨 위층에만 마디마다 위 칸 1개
-const FRAME={len:{start:3,max:8,base:20000},decks:{start:1,max:3,base:60000}}
-// 부품: at = 붙는 자리(s 옆, t 위), n번째 값 = base × n, max = 최대 개수
+const FRAME={len:{start:3,max:8,base:12000},decks:{start:1,max:3,base:40000}}
+// 부품: at = 붙는 자리(s 옆, t 위), 값 = base + step × 이미 붙은 개수(step 없으면 base), max = 최대 개수
 const PARTS={
- hangar:{name:'HANGAR',at:'s',base:15000,max:9,note:'+1 place for a small ship'},
- cabin:{name:'CABIN',at:'s',base:10000,max:4,note:'+1 seat for the crew'},
- cell:{name:'POWER CELL',at:'s',base:8000,max:48,energy:200,note:'+200 max energy'},
- turret:{name:'TURRET',at:'t',base:12000,max:8,cool:2.4,dmg:1,note:'Shoots near rocks by itself'},
- gen:{name:'SHIELD CORE',at:'t',base:15000,max:8,hits:1,need:1,note:'+1 shield hit, needs 1 output'},
- cooler:{name:'COOLER',at:'t',base:10000,max:8,cool:.12,note:'Weapon cools 12% faster'}
+ hangar:{name:'HANGAR',at:'s',base:10000,max:9,note:'+1 place for a small ship'},
+ cabin:{name:'CABIN',at:'s',base:8000,max:4,note:'+1 seat for the crew'},
+ cell:{name:'POWER CELL',at:'s',base:4000,step:1000,max:48,energy:200,note:'+200 max energy'},
+ turret:{name:'TURRET',at:'t',base:8000,max:8,cool:2.4,dmg:1,note:'Shoots near rocks by itself'},
+ gen:{name:'SHIELD CORE',at:'t',base:9000,max:8,hits:1,need:1,note:'+1 shield hit, needs 1 output'},
+ cooler:{name:'COOLER',at:'t',base:7000,max:8,cool:.12,note:'Weapon cools 12% faster'}
 }
 const SELL_RATE=.5
 const slotOrder=(a,b)=>{const k=s=>{const p=s.split(':').map(Number);return s[0]==='t'?1e6+p[1]:p[1]*1e4+p[2]*10+p[3]};return k(a)-k(b)}
@@ -44,10 +44,11 @@ const shipWeight=g=>1+.04*(g.frame.len-3)+.08*(g.frame.decks-1)+.006*Object.keys
 // energy = 채굴 한 번 나갈 때마다 드는 에너지
 // 전투기는 선착장에서 기다리다 출격 명령(F)을 받을 때만 나감: sortie = 출격 한 번 에너지(한 대), stay = 나가 있는 초, rest = 돌아와 준비하는 초
 const SMALL={
- miner:{name:'MINER',energy:50,ore:10,price:40000,note:'Digs by itself: +10 ore each trip'},
- fighter:{name:'FIGHTER',energy:0,sortie:20,stay:25,rest:20,cool:.9,dmg:1,price:30000,note:'Press F: it flies out and shoots rocks'},
- scout:{name:'SCOUT',energy:20,price:20000,note:'Finds stars sooner, more time to reach'}
+ miner:{name:'MINER',energy:80,ore:10,price:30000,note:'Digs by itself: +10 ore each trip'},
+ fighter:{name:'FIGHTER',energy:0,sortie:20,stay:25,rest:20,cool:.9,dmg:1,price:20000,note:'Press F: it flies out and shoots rocks'},
+ scout:{name:'SCOUT',energy:20,price:15000,note:'Finds stars sooner, more time to reach'}
 }
+const POWER_SELL=10   // 정제하다 가득 차서 남는 에너지 1을 파는 값(CR)
 const HULL_FIX=100   // 선체 0일 때 응급 수리에 드는 에너지
 // 보호막: hits = 막는 횟수, sec = 한 칸 다시 차는 시간(초), need = 먹는 출력
 const SHIELDS={
@@ -111,6 +112,15 @@ function gearOf(v){
  return{engines,weapon:own.has(g.weapon)&&WEAPONS[g.weapon]?g.weapon:'laser',own:[...own],frame,dock,fleet,cabin,battery:pick('battery',BATTERIES,'basic'),shield:pick('shield',SHIELDS,'none'),hired,crew:(g.crew||[]).filter(k=>hired.includes(k)).slice(0,cabin)}
 }
 const fleetCount=(g,k)=>g.fleet.filter(x=>x===k).length
+// 부품 값, 뗄 때 돌려받는 돈(마지막 값의 절반)
+const partPrice=(g,k,n=partCount(g,k))=>PARTS[k].base+(PARTS[k].step||PARTS[k].base)*n
+const partBack=(g,k)=>partPrice(g,k,partCount(g,k)-1)*SELL_RATE
+// 소형선 값: 같은 배를 살수록 절반씩 더 비쌈(처음 받은 채굴선은 안 셈). 팔면 마지막 값의 절반
+const smallHave=(g,k)=>g.fleet.slice(1).filter(x=>x===k).length
+const smallPrice=(g,k,n=smallHave(g,k))=>SMALL[k].price*(1+.5*n)
+const smallBack=(g,k)=>smallPrice(g,k,smallHave(g,k)-1)*SELL_RATE
+// 채굴 한 번에 배가 쓰는 기본 에너지: 큰 배일수록 많이 듦(부품 하나마다 3)
+const shipBase=g=>30+3*Object.keys(g.frame.parts).length
 const fleetEnergy=g=>g.fleet.reduce((s,k)=>s+SMALL[k].energy,0)
 const hasCrew=(v,k)=>gearOf(v).crew.includes(k)
 const maxPower=v=>{const g=gearOf(v);return BATTERIES[g.battery].energy+PARTS.cell.energy*partCount(g,'cell')}

@@ -497,7 +497,7 @@ html body.labOn #labNav button.ico:before{width:1.9em;height:1.9em;position:stat
 <b>AUTO BOX</b><p>Stack 5+ same ores from the bottom, or fill the bottom row.</p>
 <p>5 = +1 · 6 = +2<br>7 = +5 · 8 = +20</p><p>Clear a type everywhere: x2!</p></aside></section></main>
 <dialog id=manifest></dialog><div id=lab hidden><div id="sRank" hidden role="button" tabindex="0" aria-label="Close"><div id="sArt"><div><small>REINA　/　NAVIGATOR</small>Wow, lucky!</div><b>S</b></div></div><div id=guide></div><div id=queue aria-label="Boxes"></div><button id=sellAll disabled>SELL</button><button id=return>MINE</button><div id=labNav><button id=navBridge title="Bridge"><i>‹</i>BRIDGE</button><button id=navRepair class=ico data-i=0 title="Repair">REPAIR</button><button id=navMine class=ico data-i=2 title="Mine">MINE</button><button id=navSell disabled title="Sell"><i>$</i>SELL</button></div><div id=result hidden></div><button hidden id=nextBox></button><div id=battery>⚡ ENERGY<span><i id=chargeBar></i></span><b id=stored></b><b id=gain></b></div><iframe id=reactor title="Refinery"></iframe></div>
-<script src="ship-data.js?v=4"></script>
+<script src="ship-data.js?v=5"></script>
 <script>
 const $=s=>document.querySelector(s),ITEM_TYPES=[['Iron',1],['Rhenium',1.5],['Osmium',2],['Iridium',3],['X-17',4],['X-42',6]].map(([name,factor])=>({name,factor}))
 const colors=['#43baff','#ff724d','#48e49c','#ffd248','#bd82ff','#e2ecff']
@@ -1049,7 +1049,7 @@ const powerMax=()=>maxPower({gear}),crewOn=k=>hasCrew({gear},k)
 let miners=1   // 가진 채굴선 수. 한 대 늘 때마다 채굴 기본 에너지 +50(mining.html)
 let power=500,roundGain=0   // 함선 에너지: 처음 500, 최대 1000
 // 정제 등급별 에너지(광석 5개 상자 기준). 개수÷5와 함선 효율을 곱함
-const GRADE_POWER={S:220,A:150,B:110,C:80,D:60,E:40}
+const GRADE_POWER={S:140,A:125,B:110,C:100,D:90,E:75}
 let faults=[],newFault=false,
 repairsPaid=0,revision=0
 const efficiency=()=>100-faults.length
@@ -1130,9 +1130,9 @@ function resume(){
 function equipment(message=''){if(!efficiency())return alertFault()
  const panel=$('#manifest')
  const specs=[
- ['LANES',NUM_BELTS,5,9,10000,'Lane +1 · more room'],
- ['LANE SIZE',MAX_BELT_HEIGHT,8,16,6000,'Each lane +1 · more room'],
- ['BOX SLOTS',capacity,4,12,3000,'Hold 1 more box']
+ ['LANES',NUM_BELTS,5,9,9000,'Lane +1 · more room'],
+ ['LANE SIZE',MAX_BELT_HEIGHT,8,16,5000,'Each lane +1 · more room'],
+ ['BOX SLOTS',capacity,4,12,2500,'Hold 1 more box']
  ]
  panel.innerHTML=`<h2>UPGRADE</h2><output>${credits.toLocaleString()} CR</output><p aria-live="polite">${message||'More room makes sorting easy.'}</p>`
  specs.forEach(([label,n,base,max,unit,note],i)=>{
@@ -1285,8 +1285,11 @@ function displayPower(){
 window.generatePower=(hits,tint)=>{if(activeBatch)$('#guide').style.color=tint}   // 충돌 중에는 색만. 에너지는 등급이 나오면 givePower가 줌
 function givePower(b,grade){
  const full=Math.round(GRADE_POWER[grade]*b.n/5*efficiency()/100),add=Math.max(0,Math.min(powerMax()-power,full))
+ // 가득 차서 남는 에너지는 바로 팔림
+ const over=(full-add)*POWER_SELL;credits+=over
  power+=add;roundGain=add;displayPower()
- if(power>=powerMax()&&!fullSaid){fullSaid=true;setTimeout(()=>labSay(6,'Energy is full!',3),6000)}
+ if(over)setTimeout(()=>labSay(6,'Energy is full! Sold the rest: +'+over.toLocaleString()+' CR',3),6000)
+ else if(power>=powerMax()&&!fullSaid){fullSaid=true;setTimeout(()=>labSay(6,'Energy is full!',3),6000)}
  return add
 }
 function launch(i){

@@ -28,7 +28,7 @@ text{fill:#cefbff;font:18px monospace;letter-spacing:2px}
 {const q=new URLSearchParams(location.search),keys=['voyage1','capturePending','mineLevel'];try{
  if(q.has('new')&&!sessionStorage.newGame){const old={};for(const k of keys)if(localStorage[k]!=null)old[k]=localStorage[k];if(old.voyage1&&!localStorage.oldSave)localStorage.oldSave=JSON.stringify(old);keys.forEach(k=>localStorage.removeItem(k));sessionStorage.newGame=1}
  if(q.has('old')&&localStorage.oldSave){keys.forEach(k=>localStorage.removeItem(k));Object.assign(localStorage,JSON.parse(localStorage.oldSave));localStorage.removeItem('oldSave');sessionStorage.removeItem('newGame')}}catch{}}
-</script><script src="ship-data.js?v=4"></script><main><canvas id="sky"></canvas><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
+</script><script src="ship-data.js?v=5"></script><main><canvas id="sky"></canvas><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
 <a id="cargo" href="salvage-board.html"><span>MINE</span></a>
 <script>// 채굴선이 싣고 온 광석이 있으면 버튼을 UNLOAD(내리기)로 바꾸고 반짝임
 addEventListener("pageshow",()=>{let n=0;try{n=JSON.parse(localStorage.capturePending||"{}").cargo?.length||0}catch{}

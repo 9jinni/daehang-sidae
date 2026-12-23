@@ -36,7 +36,7 @@ nav .on{border-color:#7cf4ff;background:#0f4259;box-shadow:0 0 12px #29cff466}
 :focus-visible{outline:2px solid #fff}
 </style>
 <header><button id=back>‹ BRIDGE</button><b>SHIP UPGRADE</b><span id=cr></span></header><nav></nav><div id=list></div><div id=say></div>
-<script src="ship-data.js?v=4"></script><script src="ship-view.js?v=4"></script>
+<script src="ship-data.js?v=5"></script><script src="ship-view.js?v=5"></script>
 <script>
 const $=s=>document.querySelector(s)
 const ICON={
@@ -83,11 +83,11 @@ function draw(){
   const grow=(k,t,n,done)=>{const F=FRAME[k],c=g.frame[k],price=F.base*(c-F.start+1),full=c>=F.max;add({test:full?null:g=>g.frame[k]++,t,n,p:full?'MAX':cr(price),c:'grow',act:!full&&money>=price?()=>{fresh=k==='len'?'len':'deck';sel=null;change(price,g=>g.frame[k]++,done)}:null})}
   grow('len','LONGER','+1 part of frame','The ship is longer now!');grow('decks','HIGHER','+1 frame on top','A new frame is on top!')
   const k0=parts[sel]
-  if(k0){const P=PARTS[k0],back=P.base*partCount(g,k0)*SELL_RATE,busy=k0==='hangar'&&g.fleet.length>=g.dock,s=sel
+  if(k0){const P=PARTS[k0],back=partBack(g,k0),busy=k0==='hangar'&&g.fleet.length>=g.dock,s=sel
    add({t:P.name,n:P.note,p:'ON THE SHIP',c:'on'})
    add({test:busy?null:g=>{delete g.frame.parts[s]},t:'TAKE OFF',n:busy?'Sell a small ship first':'Get half the money back',p:busy?'IN USE':'+'+cr(back),act:busy?null:twice(()=>change(-back,g=>{delete g.frame.parts[s]},P.name+' is off.'))})}
   else for(const k in PARTS){const P=PARTS[k];if(P.at!==sel[0])continue
-   const n=partCount(g,k),price=P.base*(n+1),full=n>=P.max,s=sel
+   const n=partCount(g,k),price=partPrice(g,k),full=n>=P.max,s=sel
    add({test:full?null:g=>g.frame.parts[s]=k,t:P.name+(n?' ×'+n:''),n:P.note,p:full?'MAX':cr(price),act:!full&&money>=price?()=>{fresh=s;change(price,g=>g.frame.parts[s]=k,P.name+' is on the ship!')}:null})}
  }
  if(tab==='engine'){
@@ -110,15 +110,15 @@ function draw(){
  if(tab==='dock'){
   const free=g.dock-g.fleet.length
   if(g.dock<=PARTS.hangar.max)add({t:'MORE PLACES',n:'Put a HANGAR on the ship',p:'GO TO SHIP',c:'grow',act:toShip})
-  for(const k in SMALL){const s=SMALL[k];add({t:s.name,n:s.note,s:s.sortie?'Launch energy '+s.sortie:'Trip energy '+s.energy,art:shipArt(k),p:free?cr(s.price):'NO PLACE',act:free&&money>=s.price?()=>change(s.price,g=>g.fleet.push(k),s.name+' is in the dock!'):null})}
-  g.fleet.forEach((k,i)=>{const s=SMALL[k];add({t:s.name,n:i?'In the dock':'My first ship',art:shipArt(k),c:i?'use':'on',p:i?'SELL +'+cr(s.price*SELL_RATE):'KEEP',act:i?twice(()=>change(-s.price*SELL_RATE,g=>g.fleet.splice(i,1),s.name+' sold.')):null})})
+  for(const k in SMALL){const s=SMALL[k],price=smallPrice(g,k);add({t:s.name,n:s.note,s:s.sortie?'Launch energy '+s.sortie:'Trip energy '+s.energy,art:shipArt(k),p:free?cr(price):'NO PLACE',act:free&&money>=price?()=>change(price,g=>g.fleet.push(k),s.name+' is in the dock!'):null})}
+  g.fleet.forEach((k,i)=>{const s=SMALL[k];add({t:s.name,n:i?'In the dock':'My first ship',art:shipArt(k),c:i?'use':'on',p:i?'SELL +'+cr(smallBack(g,k)):'KEEP',act:i?twice(()=>change(-smallBack(g,k),g=>g.fleet.splice(i,1),s.name+' sold.')):null})})
  }
  slide(row);stats(v,g)
  if(msg)$('#say').textContent=msg
  else if(tab==='ship'||tab==='engine')$('#say').textContent=tab==='ship'?'Click a place on the ship. Point at a card to see the change.':'Buy more engines. Click one on the ship to take it off. Fast ships eat more energy.'
  else if(tab==='battery'||tab==='shield'){const b=balance(g),c=pct(b.cool),low=b.need>b.out
   $('#say').innerHTML=`BALANCE: output <b>${b.out}</b> - shield <b class="${low?'bad':''}">${b.need}</b> = <b>${b.spare}</b> left · shield refill <b class="${low?'bad':''}">${b.sec?Math.round(b.sec)+'s'+(low?' (SLOW)':''):'-'}</b> · weapon cooling <b class="${c<100?'bad':''}">${c}%</b>`}
- else $('#say').textContent={dock:'Each mining trip uses '+(30+fleetEnergy(g))+' energy: ship 30 + small ships '+fleetEnergy(g)+'.',weapon:'Pick one weapon for your ship.',cabin:g.cabin?'Pick your crew.':'You need a CABIN on the ship first.'}[tab]
+ else $('#say').textContent={dock:'Each mining trip uses '+(shipBase(g)+fleetEnergy(g))+' energy: ship '+shipBase(g)+' + small ships '+fleetEnergy(g)+'.',weapon:'Pick one weapon for your ship.',cabin:g.cabin?'Pick your crew.':'You need a CABIN on the ship first.'}[tab]
 }
 // 왼쪽 위: 남은 배터리와 배의 힘. 카드에 마우스를 올리면 그걸 샀을 때 바뀌는 값을 화살표로 보여 줌
 function stats(v,g,test){
