@@ -18,20 +18,23 @@ const WEAPONS={
 // 전함 몸: 긴 프레임. 뒤로 한 마디(len), 위로 한 층(deck)씩 돈으로 늘림. n번째 값 = base × n
 // 한 마디·한 층마다 옆 칸 2개, 맨 위층에만 마디마다 위 칸 1개
 const FRAME={len:{start:3,max:8,base:12000},decks:{start:1,max:3,base:40000}}
-// 부품: at = 붙는 자리(s 옆, t 위), 값 = base + step × 이미 붙은 개수(step 없으면 base), max = 최대 개수
+// 부품: at = 붙는 자리(s 옆, t 위, b 아래), 값 = base + step × 이미 붙은 개수(step 없으면 base), max = 최대 개수
 const PARTS={
  hangar:{name:'HANGAR',at:'s',base:10000,max:9,note:'+1 place for a small ship'},
  cabin:{name:'CABIN',at:'s',base:8000,max:4,note:'Room for 1 more person'},
  cell:{name:'POWER CELL',at:'s',base:4000,step:1000,max:48,energy:200,note:'+200 max energy'},
  turret:{name:'TURRET',at:'t',base:8000,max:8,cool:2.4,dmg:1,note:'Shoots near rocks by itself'},
  gen:{name:'SHIELD CORE',at:'t',base:9000,max:8,hits:1,need:1,note:'+1 shield hit, needs 1 output'},
- cooler:{name:'COOLER',at:'t',base:7000,max:8,cool:.12,note:'Weapon cools 12% faster'}
+ cooler:{name:'COOLER',at:'t',base:7000,max:8,cool:.12,note:'Weapon cools 12% faster'},
+ storage:{name:'ORE STORAGE',at:'b',base:3000,max:8,ore:50,note:'Carry 50 more ore'}
 }
+const HOLD=100   // 창고가 없을 때 전함이 싣는 광석 수(내리기 전까지 쌓이는 양)
 const SELL_RATE=.5
-const slotOrder=(a,b)=>{const k=s=>{const p=s.split(':').map(Number);return s[0]==='t'?1e6+p[1]:p[1]*1e4+p[2]*10+p[3]};return k(a)-k(b)}
+const slotOrder=(a,b)=>{const k=s=>{const p=s.split(':').map(Number);return s[0]==='b'?2e6+p[1]:s[0]==='t'?1e6+p[1]:p[1]*1e4+p[2]*10+p[3]};return k(a)-k(b)}
 // 지금 프레임의 모든 칸 이름: 아래층부터, 머리 쪽부터
-const frameSlots=f=>{const r=[];for(let d=0;d<f.decks;d++)for(let i=0;i<f.len;i++)r.push(`s:${d}:${i}:0`,`s:${d}:${i}:1`);for(let i=0;i<f.len;i++)r.push('t:'+i);return r}
+const frameSlots=f=>{const r=[];for(let d=0;d<f.decks;d++)for(let i=0;i<f.len;i++)r.push(`s:${d}:${i}:0`,`s:${d}:${i}:1`);for(let i=0;i<f.len;i++)r.push('t:'+i);for(let i=0;i<f.len;i++)r.push('b:'+i);return r}
 const partCount=(g,k)=>Object.values(g.frame.parts).filter(x=>x===k).length
+const oreRoom=g=>HOLD+PARTS.storage.ore*partCount(g,'storage')
 // 덩치 대가: 1 = 처음 배. 클수록 회전은 나누고 이동 에너지는 곱함
 const shipWeight=g=>1+.04*(g.frame.len-3)+.08*(g.frame.decks-1)+.006*Object.keys(g.frame.parts).length
 // energy = 채굴 한 번 나갈 때마다 드는 에너지

@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset=utf-8><title>Ship upgrade</title><script src="lang-words.js?v=3"></script><script src="lang.js?v=1"></script>
+<!doctype html><html lang="ko"><meta charset=utf-8><title>Ship upgrade</title><script src="lang-words.js?v=4"></script><script src="lang.js?v=1"></script>
 <!-- 함선 업그레이드 창: 3D 전함을 돌려 보고, 배의 부분을 누르거나 위 칸 4개로 골라서 산다. 숫자는 ship-data.js, 3D는 ship-view.js -->
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
@@ -39,7 +39,7 @@ html:not([lang=en]) .row h4{transform:none;border-right:0;border-left:2px solid 
 </style>
 <header><button id=back>‹ BRIDGE</button><nav></nav><span id=cr></span><button id=gear data-options aria-label="OPTIONS" title="OPTIONS">⚙</button></header>
 <div id=view><canvas id=ship aria-label="3D ship. Drag to turn it."></canvas><div class=stats></div><div id=parts></div><div id=say></div><div id=ask hidden></div><div id=tip hidden></div><div id=menu hidden></div></div><div class=row></div>
-<script src="ship-data.js?v=10"></script><script src="ship-view.js?v=10"></script>
+<script src="ship-data.js?v=11"></script><script src="ship-view.js?v=11"></script>
 <script>
 const $=s=>document.querySelector(s)
 const ICON={
@@ -66,7 +66,7 @@ function change(cost,fn,done){
 let trying=null
 const tried=(g,fn)=>{const c=JSON.parse(JSON.stringify(g));fn(c);return gearOf({gear:c})}
 function stop(){trying=null;draw()}
-function buy(){const t=trying;if(!t)return;trying=null;if(sel&&/^[st]:/.test(sel))moved=true;else sel=null;change(t.price,t.fn,t.done)}
+function buy(){const t=trying;if(!t)return;trying=null;if(sel&&/^[stb]:/.test(sel))moved=true;else sel=null;change(t.price,t.fn,t.done)}
 let moved=false
 const cr=n=>n.toLocaleString()+' CR',pct=n=>Math.round(n*100),scroll={}
 const SHIP_NAME={miner:'MINER',fighter:'FIGHTER',scout:'SCOUT'}
@@ -117,8 +117,8 @@ function draw(){
  const v=readSave(),g=gearOf(v),money=v.credits||0,parts=g.frame.parts,slots=frameSlots(g.frame),G=shown=trying?tried(g,trying.fn):g
  $('#cr').textContent=cr(money);$('#tip').hidden=$('#menu').hidden=true
  $('nav').innerHTML='';for(const [k,t] of TABS){const b=document.createElement('button');b.className=k===tab?'on':'';b.textContent=t;b.onclick=()=>{tab=k;msg='';sel=null;trying=null;draw()};$('nav').append(b)}
- if(sel&&sel[0]==='e'&&!g.engines[+sel.slice(2)]||sel&&/^[st]:/.test(sel)&&!slots.includes(sel))sel=null
- if(tab==='ship'&&(!sel||!/^[st]:/.test(sel)||moved))sel=slots.find(s=>!parts[s]&&s[0]===(sel||'s')[0])||slots.find(s=>!parts[s])||slots[0]
+ if(sel&&sel[0]==='e'&&!g.engines[+sel.slice(2)]||sel&&/^[stb]:/.test(sel)&&!slots.includes(sel))sel=null
+ if(tab==='ship'&&(!sel||!/^[stb]:/.test(sel)||moved))sel=slots.find(s=>!parts[s]&&s[0]===(sel||'s')[0])||slots.find(s=>!parts[s])||slots[0]
  moved=false;document.body.classList.toggle('big',tab==='ship');if(view)view.set(G,sel,fresh);fresh=''
  const row=$('.row');row.innerHTML=''
  // 카드: act = 공짜로 바로 하기. fn = 끼워 볼 바꿈(price 값), done = 산 뒤 알림, fresh = 날아와 붙는 자리
@@ -183,7 +183,7 @@ function stats(v,g,test){
  const n=test?gearOf({gear:(c=>(test(c),c))(JSON.parse(JSON.stringify(g)))}):g,a=starTrip(g),b=starTrip(n),A=engineOf(g),B=engineOf(n),left=Math.max(0,powerNow(v)-used)
  const line=(t,x,y,u,less)=>{x=Math.round(x);y=Math.round(y);const c=x===y?'':(y>x)!==!!less?'up':'down';return `<div>${t} <b class="${c}">${y}${u}${x===y?'':y>x?' ▲':' ▼'}</b></div>`}
  $('.stats').innerHTML=`<div>BATTERY <b class="${a.max===b.max?'':b.max>a.max?'up':'down'}">${Math.min(left,b.max)} / ${b.max}</b></div><div class="bat${left<100?' low':''}"><u style="width:${Math.min(1,left/b.max)*100}%"></u></div>`
-  +line('SPEED',A.speed*100,B.speed*100,'%')+line('TURN',A.turn*100,B.turn*100,'%')+line('FLY TO A STAR',a.sec,b.sec,'s',1)+line('ENERGY FOR IT',a.use,b.use,'',1)+line('FULL TANK',a.trips,b.trips,' stars')+line('PEOPLE',partCount(g,'cabin'),partCount(n,'cabin'),'')
+  +line('SPEED',A.speed*100,B.speed*100,'%')+line('TURN',A.turn*100,B.turn*100,'%')+line('FLY TO A STAR',a.sec,b.sec,'s',1)+line('ENERGY FOR IT',a.use,b.use,'',1)+line('FULL TANK',a.trips,b.trips,' stars')+line('PEOPLE',partCount(g,'cabin'),partCount(n,'cabin'),'')+line('ORE ROOM',oreRoom(g),oreRoom(n),'')
 }
 // 아래 줄 넘기기: 마우스 휠, 끌기, 막대. 물건을 사도 보던 자리를 지킴
 function slide(row){

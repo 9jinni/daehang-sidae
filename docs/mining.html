@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset=utf-8><title>Mining</title><script src="lang-words.js?v=3"></script><script src="lang.js?v=1"></script>
+<!doctype html><html lang="ko"><meta charset=utf-8><title>Mining</title><script src="lang-words.js?v=4"></script><script src="lang.js?v=1"></script>
 <!-- 채굴 미니게임: 함교에서 빛나는 별에 다가가면 들어옴.
      1) 연출: 레버 → 엔진 → 고정 장치 풀림 → 발사 통로 → 모선에서 채굴선 출발 → 행성으로 → 착륙 → 흡입구 내림 (클릭·스페이스 = 건너뛰기)
      2) 지층 레이더 퍼즐: 땅속 단면을 레이더로 봄. 흡입구(배 뒤쪽)에서 작은 폭탄 로봇을 내려 보냄. 로봇은 땅 위와 이어진 굴을 벽 타고 기어감.
@@ -45,7 +45,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 <div id="skip">CLICK: SKIP &gt;&gt;</div>
 <div id="end" hidden><h2 id="endTitle"></h2><p id="endText"></p><p id="endReward"></p><button id="back">BACK TO SHIP &gt;</button></div>
 </main>
-<script src="ship-data.js?v=10"></script>
+<script src="ship-data.js?v=11"></script>
 <script>
 const $=id=>document.getElementById(id)
 const cv=$('cv'),ctx=cv.getContext('2d'),W=1600,H=739
@@ -305,11 +305,14 @@ function finish(why){
  const top=Math.max(...cargo);for(let k=0;k<bonus*CHUNK;k++)cargo.push(top)
  // 도우미 채굴선: 한 대마다 광석 10개(두 덩이)를 스스로 캐 옴(내가 하나라도 캤을 때만 → 바로 이륙하는 꼼수 막기)
  const helped=got?HELPERS*SMALL.miner.ore:0;for(let i=0;i<helped;i+=CHUNK){const h=[0,0,1,1,2,2,3][ri(0,6)];for(let k=0;k<CHUNK;k++)cargo.push(h)}
- localStorage.capturePending=JSON.stringify({energy:pending.energy+Math.round(used),metals:pending.metals||[],cargo:[...(pending.cargo||[]),...cargo]})
+ // 전함에 실을 수 있는 만큼만: 넘치면 싼 광석부터 두고 감(전에 실은 것보다 줄지는 않음)
+ const old=pending.cargo||[],room=Math.max(oreRoom(GEAR),old.length),all=[...old,...cargo],left=Math.max(0,all.length-room)
+ if(left)all.sort((a,b)=>b-a).splice(room)
+ localStorage.capturePending=JSON.stringify({energy:pending.energy+Math.round(used),metals:pending.metals||[],cargo:all})
  if(rate>=.4)localStorage.mineLevel=(+localStorage.mineLevel||0)+1
  $('endTitle').textContent=got?(rate>=.7?'GREAT HAUL!':rate>=.4?'GOOD WORK!':'SMALL HAUL'):'EMPTY TANK';$('endTitle').style.color=rate>=.4?'#7dffb0':'#ff8a6a'
  $('endText').textContent=why+' · Got '+got+' of '+total+' · Lost '+lost
- $('endReward').textContent=cargo.length?'Grade '+grade+' · '+cargo.length+' ORE ON BOARD'+(bonus?' (BONUS +'+bonus*CHUNK+')':'')+(helped?' (HELPERS +'+helped+')':'')+' · press UNLOAD':'Make a path from the ore to the hose!'
+ $('endReward').textContent=cargo.length?'Grade '+grade+' · '+cargo.length+' ORE'+(bonus?' (BONUS +'+bonus*CHUNK+')':'')+(helped?' (HELPERS +'+helped+')':'')+' · ON BOARD '+all.length+'/'+room+(left?' · SHIP IS FULL, '+left+' ORE LEFT BEHIND':'')+' · press UNLOAD':'Make a path from the ore to the hose!'
  setTimeout(()=>{$('end').hidden=false;setTimeout(()=>$('back').click(),9000)},1700)   // 배가 떠오르는 모습을 먼저 보여 줌
 }
 $('back').onclick=()=>location.href='bridge.html'

@@ -1,6 +1,6 @@
 // 회색 더미 전함 3D (WebGL, 외부 도구 없음). 끌면 360도 회전, 휠 = 가까이/멀리. 언리얼에서는 덩어리만 진짜 모형으로 바꾸면 됨
-// 좌표: x = 앞(머리 쪽 +), y = 오른쪽 옆구리 +, z = 위. 칸 이름: 옆 's:층:마디:면'(0 = 오른쪽, 1 = 왼쪽), 위 't:마디', 엔진 'e:번호', 무기 'w:0', 보호막 기계 'h:0'
-const TONE={hull:'#5b7e92',hull2:'#456577',dark:'#263a48',black:'#0a141c',hangar:'#3f7db0',cabin:'#b08a3c',cell:'#35907f',turret:'#b0624a',gen:'#7276c8',cooler:'#93adb9',gun:'#8a6a52',
+// 좌표: x = 앞(머리 쪽 +), y = 오른쪽 옆구리 +, z = 위. 칸 이름: 옆 's:층:마디:면'(0 = 오른쪽, 1 = 왼쪽), 위 't:마디', 아래 'b:마디', 엔진 'e:번호', 무기 'w:0', 보호막 기계 'h:0'
+const TONE={hull:'#5b7e92',hull2:'#456577',dark:'#263a48',black:'#0a141c',hangar:'#3f7db0',cabin:'#b08a3c',cell:'#35907f',turret:'#b0624a',gen:'#7276c8',cooler:'#93adb9',storage:'#8f9e4f',gun:'#8a6a52',
  cyan:'#7ff6ff',orange:'#ffb057',green:'#7dffb0',violet:'#cf9bff',warm:'#ffe9a8',red:'#e0452f',white:'#f2f7f9'}
 const ENGINE_LONG={std:1,racer:1.45,agile:.72,master:1.25},ENGINE_FIRE={std:'cyan',racer:'orange',agile:'green',master:'violet'}
 const ENGINE_ROWS=[[],[1],[2],[3],[2,2],[2,1,2],[3,3],[2,3,2],[3,2,3],[3,3,3],[3,4,3],[4,3,4],[4,4,4]]   // 아래 줄부터. 5개면 네 귀퉁이 + 가운데
@@ -40,7 +40,12 @@ function buildShip(g){
   else if(kind==='turret'){can(x+20,0,z,5,14,'dark');box(x+9,-11,z+5,22,22,10,kind,{f:.7});for(const y of [-6,6])cyl(x+30,y,z+10,24,2.2,'gun')}
   else if(kind==='gen'){can(x+23,0,z,6,17,'dark');can(x+23,0,z+6,9,14,kind,{r2:10});can(x+23,0,z+15,7,10,kind,{r2:4});can(x+23,0,z+22,13,2,'cyan',E)}
   else{box(x+6,-15,z,34,30,6,'dark');for(let c=0;c<6;c++)box(x+8+c*5.4,-14,z+6,2.6,28,12,kind)}
-  slot='';if(kind)box(x+3,-12,z-1,L-6,24,1.5,'dark')}
+  slot='';if(kind)box(x+3,-12,z-1,L-6,24,1.5,'dark')
+  // 아래 칸: 광물 창고(깔때기 통, 옆 창으로 광석이 보임)
+  slot='b:'+n;const low=parts[slot]
+  if(!low){ghost=true;box(x+5,-22,-39,L-10,44,21,'cyan');ghost=false}
+  else{box(x+10,-12,-18,26,24,6,'dark');box(x+3,-26,-35,40,52,17,low);box(x+8,-20,-43,30,40,8,'dark');for(const s of [-1,1])for(let c=0;c<3;c++)box(x+7+c*11.5,s*26.3-.5,-31,9,1,9,'orange',E)}
+  slot=''}
  // 앞머리: 첫 상자 = 함교, 두 번째 = 무기, 코끝 = 보호막 기계
  slot='';const X=long,h=(decks-1)*D*.75
  box(X,-32*k,-14*k,28*k,64*k,28*k+h,'hull',{f:.86});box(X+3*k,-14*k,13*k+h,19*k,28*k,10*k,'hull2',{f:.7});box(X+20*k,-9*k,16*k+h,3*k,18*k,4*k,'cyan',E);for(const s of [-1,1])box(X+4*k,s*31*k-1,2*k,16*k,2,2*k,'cyan',E)
@@ -126,7 +131,7 @@ function shipScene(cv,on){
   if(hold){if(moved<=5)return;if(!lift){on.hover(null,e);lift=hold;set(G0,sel0)}
    // 화면에서 움직인 만큼 그 부품 깊이에서 같이 움직임. 놓을 수 있는 칸은 빛남
    const b=cv.getBoundingClientRect(),V=view(),q=S.items.find(q=>q.slot===lift),far=-[q.x,q.y,q.z].reduce((s,v,i)=>s+(v-V.eye[i])*V.d[i],0),a=(e.clientX-from[0])/b.width*2/V.f[0]*far,c=(from[1]-e.clientY)/b.height*2/V.f[1]*far
-   liftOff=V.r.map((v,i)=>v*a+V.u[i]*c);const s=pick(e.clientX,e.clientY,lift);target=s&&s[0]===lift[0]&&/^[st]:/.test(s)?s:null;point(target);render();return}
+   liftOff=V.r.map((v,i)=>v*a+V.u[i]*c);const s=pick(e.clientX,e.clientY,lift);target=s&&s[0]===lift[0]&&/^[stb]:/.test(s)?s:null;point(target);render();return}
   if(moved>5){cam.yaw-=dx*.0095;cam.pitch=Math.max(-1.45,Math.min(1.45,cam.pitch+dy*.0095));on.hover(null,e);render()}}
  cv.onpointerup=e=>{const had=P.delete(e.pointerId),a=lift,b=target;drop();if(a){if(b)on.move(a,b);return}if(had&&moved<=5){const s=pick(e.clientX,e.clientY);if(s)on.pick(s,e)}}
  cv.onpointercancel=e=>{P.delete(e.pointerId);drop()};cv.onpointerleave=e=>{if(!P.size)on.hover(null,e)}

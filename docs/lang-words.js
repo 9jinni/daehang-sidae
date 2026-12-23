@@ -71,6 +71,12 @@ PEOPLE|탑승 인원|定員|载员
 DRAG A PART TO MOVE IT. DRAG THE SPACE TO TURN. CLICK A PART TO SELL IT.|부품을 끌면 옮겨지고, 빈 곳을 끌면 배가 돌아가요. 부품을 누르면 팔 수 있어요.|パーツをドラッグで移動、空いた所をドラッグで回転。押すと売却。|拖动部件可移动，拖动空白处可旋转，点击部件可卖出。
 @ AND @ CHANGED PLACES!|@ ↔ @ 자리를 바꿨어요!|@ ↔ @ 場所を交換した!|@ ↔ @ 已交换位置！
 @ MOVED!|@ 옮겼어요!|@を移動した!|@已移动！
+ORE STORAGE|광물 창고|鉱石倉庫|矿石仓库
+CARRY # MORE ORE|광석 #개 더 실음|鉱石をあと#個積める|可多装矿石#个
+ORE ROOM|광석 싣는 양|積める鉱石|矿石容量
+# ORE|광석 #개|鉱石#個|矿石#个
+ON BOARD #/#|배에 실은 양 #/#|積載 #/#|已装 #/#
+SHIP IS FULL, # ORE LEFT BEHIND|배가 꽉 차서 #개는 두고 옴|満杯で#個は置いてきた|飞船已满，#个留在原地
 LIGHT SPEED|빛의 속도|光速|光速
 ALT|고도|高度|高度
 ALT #|고도 #|高度 #|高度 #
