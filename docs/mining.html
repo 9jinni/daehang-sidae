@@ -70,9 +70,13 @@ const EASY=[
 $('title').textContent='GROUND RADAR · '+K.name+(EASY.tag?' · '+EASY.tag:'')
 // ── 함선 에너지(정제실 power) ──
 const save=JSON.parse(localStorage.voyage1||'{}'),pending=JSON.parse(localStorage.capturePending||'{"energy":0,"metals":[]}')
-let energy=Math.max(0,(save.power??0)-pending.energy,300),used=0
+const shipPower=v=>v.ev?v.power||0:Math.max(500,v.power||0)   // 처음 500, 최대 1000
+const LAUNCH=50   // 채굴선 한 번 다녀오는 값
+let energy=Math.max(0,shipPower(save)-pending.energy),used=0
 const BITE_E=40
 function spend(n){const v=Math.min(energy,n);energy-=v;used+=v}
+spend(LAUNCH)
+const qMax=()=>clamp((energy-4)/14,0,1)   // 에너지가 모자라면 작은 폭발만(0이어도 가장 작은 폭발은 됨 → 막히지 않음)
 let subTimer
 function say(text,sec=3){$('line').textContent=text;$('sub').classList.add('on');clearTimeout(subTimer);subTimer=setTimeout(()=>$('sub').classList.remove('on'),sec*1000)}
 const said={},sayOnce=(k,t,s)=>{if(!said[k]){said[k]=1;say(t,s)}}
@@ -198,7 +202,7 @@ function stepBot(dt){
  b.t-=dt
  if(b.path.length&&b.q<=0){if(b.t<=0){const [c,r]=b.path[0]
    if(at(c,r)!==EMPTY){b.path=[]}else{b.path.shift();if(c!==b.c)b.dir=Math.sign(c-b.c);b.c=c;b.r=r;b.t=.036}}}
- else if(hold&&(hold.sent||hold.t>.22)&&Math.hypot(b.x-tx,b.y-ty)<5){const was=b.q;b.q=Math.min(1,b.q+dt/CHARGE);if(b.q>=1&&was<1)pop(b.x,b.y-34,'MAX!','#ffd25e')}
+ else if(hold&&(hold.sent||hold.t>.22)&&Math.hypot(b.x-tx,b.y-ty)<5){const was=b.q,top=qMax();b.q=Math.max(.001,Math.min(top,b.q+dt/CHARGE));if(top<1&&b.q>=top&&!b.low){b.low=1;pop(b.x,b.y-34,'LOW ENERGY','#ff8a6a');sayOnce('low','Low energy! Only small blasts. Refine ore to get more!',3.4)}if(b.q>=1&&was<1)pop(b.x,b.y-34,'MAX!','#ffd25e')}
  const l=Math.min(1,dt*26);b.x+=(px(b.c)-b.x)*l;b.y+=(py(b.r)+(b.r<0?1:0)-b.y)*l
  // 붙은 벽 쪽으로 발이 가게 기울임
  let gx=0,gy=0;for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++)if(at(b.c+x,b.r+y)!==EMPTY){gx+=x;gy+=y}
@@ -581,7 +585,7 @@ $('pips').innerHTML='<i></i>'.repeat(shotsMax)
 let hudKey=''
 function hud(){const n=haul.reduce((s,v)=>s+v,0)+gems,k=[shots,Math.round(energy),n,lost].join();if(k===hudKey)return;hudKey=k
  $('nShot').textContent=shots;[...$('pips').children].forEach((e,i)=>e.classList.toggle('off',i>=shots));$('left').classList.toggle('low',shots<=3)
- $('nE').textContent=Math.round(energy);$('nOre').textContent=n+' / '+total;$('nLost').textContent=lost}
+ $('nE').textContent=Math.round(energy);$('nE').style.color=energy<60?'#ff8a6a':'';$('nOre').textContent=n+' / '+total;$('nLost').textContent=lost}
 let last=performance.now()
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;phase==='cut'?cut(dt,now/1000):game(dt,now/1000)}
 rockImg.onload=()=>dirty=true
