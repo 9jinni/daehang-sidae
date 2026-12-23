@@ -519,7 +519,7 @@ function fillAddedSlots(n){
   const min=Math.min(...belts.map(c=>c.length))
   if(min>=MAX_BELT_HEIGHT)break
   const choices=belts.filter(c=>c.length===min)
-  choices[Math.floor(Math.random()*choices.length)].push(randomItem())
+  choices[Math.floor(Math.random()*choices.length)].push(nextItem())
  }
 }
 
@@ -585,6 +585,9 @@ function fillAddedSlots(n){
         };
 
         // --- 유틸리티 함수 ---
+        // 다음에 나올 광석: 채굴선이 싣고 온 화물 먼저, 없으면 무작위
+        function nextItem(){return cargo.length?cargo.shift():randomItem()}
+        const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
         function randomItem() {
             return Math.floor(Math.random() * ITEM_TYPES.length);
         }
@@ -609,6 +612,7 @@ function setStatus(msg, colorClass = 'text-slate-200') {
               if(msg.includes('Boxes full'))transmit(4,'Boxes are full. Let\'s go refine!')
               else if(/ALL CLEAR|DONE!/.test(msg))transmit(3,'Nice! Ore boxed up.')
               else if(msg.includes('COMING'))transmit(1,'Our mining ship is back!')
+              else if(msg.includes('MINED ORE'))transmit(3,'Look at all this ore! Sort it!')
               else if(msg.includes('DOCKED'))transmit(1,'Docked! Opening the gates.')
               else if(/ FULL \(/.test(msg))transmit(2,'Pick another lane.')
             }
@@ -643,7 +647,7 @@ function setStatus(msg, colorClass = 'text-slate-200') {
  $('main').style.setProperty('--slots',capacity)
 
 }
-function initGame(){initLayout();left=Math.max(0,batchSize()-(NUM_BELTS*MAX_BELT_HEIGHT-FREE))
+function initGame(){cargo=[];initLayout();left=Math.max(0,batchSize()-(NUM_BELTS*MAX_BELT_HEIGHT-FREE))
  belts=Array.from({length:NUM_BELTS},()=>[])
  fillAddedSlots(batchSize()-left)
             storage = [];
@@ -864,7 +868,7 @@ function initGame(){initLayout();left=Math.max(0,batchSize()-(NUM_BELTS*MAX_BELT
                     if (available.length === 0) break;
                     const target = available[Math.floor(Math.random() * available.length)];
                     const rowIdx = belts[target].length;
-                    belts[target].push(randomItem());
+                    belts[target].push(nextItem());
                     newDrops.push({ beltIdx: target, rowIdx, delay: dropOrder * 75 });
                     dropOrder++;
                     remaining--;
@@ -1062,6 +1066,7 @@ function incident(chance){
  repairLabel()
  return true
 }
+let cargo=[]   // 채굴선 화물 가운데 아직 안 나온 광석(left 안에 포함)
 let bays=[],metals=[],credits=0,left=0,activeBatch=null
 let capacity=4
 const nameOf=k=>ITEM_TYPES[k].name
@@ -1093,7 +1098,7 @@ function refresh(){
 }
 function persist(){
  try{if((JSON.parse(localStorage.voyage1||'{}').revision||0)!==revision)return location.reload()
- localStorage.setItem('voyage1',JSON.stringify({faults,repairsPaid,revision,power,bays,metals,credits,left,belts,storage,score,setsCompleted,capacity,tight:true,height:MAX_BELT_HEIGHT}))}catch{}
+ localStorage.setItem('voyage1',JSON.stringify({faults,repairsPaid,revision,power,bays,metals,credits,left,cargo,belts,storage,score,setsCompleted,capacity,tight:true,height:MAX_BELT_HEIGHT}))}catch{}
 }
 function resume(){
  try{
@@ -1104,6 +1109,7 @@ function resume(){
  faults=p.faults||(p.fault?[p.fault]:[]);repairsPaid=p.repairsPaid||0;revision=p.revision||0
  power=p.power??0
  capacity=p.capacity??4
+ cargo=Array.isArray(p.cargo)?p.cargo:[]
  ;({bays,metals,credits,left,belts,storage,score,setsCompleted}=p)
  if(!p.tight){
   while(storage.length>MAX_STORAGE){
@@ -1363,7 +1369,24 @@ $('#waiting').onclick=$('#warehouse').onclick=warehouse
 $('#manifest').addEventListener('close',checkAndProcessMatches)
 
 window.addEventListener('pageshow',()=>{if(!$('dialog').open)checkAndProcessMatches()})
+// 채굴(mining.html)에서 캔 화물을 받음: 칸에 있던 광석은 대기 줄로 돌리고(버리지 않음) 캔 광석부터 쏟아짐. 받은 개수를 돌려줌
+function takeCargo(){
+ let c;try{c=JSON.parse(localStorage.capturePending||'null')}catch{}
+ const got=(c?.cargo||[]).filter(k=>Number.isInteger(k)&&k>=0&&k<ITEM_TYPES.length)
+ if(!c)return 0
+ metals.push(...(c.metals||[]));power=Math.max(0,power-(c.energy||0))
+ if(got.length){
+  const old=shuffle([...belts.flat(),...storage])
+  cargo=[...shuffle(got),...old,...cargo];left+=got.length+old.length
+  storage=[];selectedSource=null;belts=belts.map(()=>[])
+  const n=Math.min(left,NUM_BELTS*MAX_BELT_HEIGHT-FREE);left-=n;fillAddedSlots(n)
+  newDrops=belts.flatMap((col,beltIdx)=>col.map((_,rowIdx)=>({beltIdx,rowIdx,delay:0})))
+ }
+ persist();localStorage.removeItem('capturePending')
+ return got.length
+}
 async function dockShip(){
+ const unload=takeCargo()
  const plant=$('#plant'),skip=$('#skipDock')
  isAnimating=true
  updateUI()
@@ -1379,7 +1402,7 @@ async function dockShip(){
  let animations=[]
  skip.hidden=skipped
  skip.onclick=()=>{skipped=true;animations.forEach(a=>a.finish())}
- setStatus('OUR MINING SHIP IS COMING')
+ setStatus('OUR MINING SHIP IS COMING'+(unload?' · '+unload+' ORE':''))
  plant.classList.add('approach')
  await Promise.all([$('#freighter').decode(),$('#hangar').decode(),$('#station').decode()]).catch(()=>{})
  plant.classList.remove('approach')
@@ -1413,7 +1436,7 @@ async function dockShip(){
  gates.forEach(g=>g.remove())
  skip.hidden=true
  plant.classList.remove('arrival')
- setStatus('UNLOADING ORE')
+ setStatus(unload?'UNLOADING '+unload+' MINED ORE':'UNLOADING ORE')
  if(!skipped)await wait(feed())
  newDrops=[];isAnimating=false;updateUI();checkAndProcessMatches()
 }
@@ -1423,10 +1446,6 @@ if(resume()){
  newDrops=belts.flatMap((col,beltIdx)=>col.map((_,rowIdx)=>({beltIdx,rowIdx,delay:0})))
  dockShip()
 }else initGame()
-// 채집 미니게임(capture.html)에서 얻은 결정과 쓴 에너지를 저장에 합침
-;(()=>{try{const c=JSON.parse(localStorage.capturePending||'null');if(!c)return
- metals.push(...(c.metals||[]));power=Math.max(0,power-(c.energy||0))
- localStorage.removeItem('capturePending');persist();renderSell?.()}catch{}})()
 // 함교 "정제실" 버튼: salvage-board.html#refinery 로 오면 입항 연출을 건너뛰고 정제실을 바로 연다
 if(location.hash==='#refinery'){
  history.replaceState(null,'',location.pathname+location.search)

@@ -19,10 +19,14 @@ span{background:#021524e8;border-bottom:2px solid currentColor;padding:.22em .75
 section{background:radial-gradient(ellipse at 43% 55%,#123854da,#020d1bf7 80%);border:1px solid #70e4ff80}
 h2{margin:3%;font:2.3cqw monospace;letter-spacing:.1em}
 #close{top:3%;right:2%;padding:1em}
+#cargo.full span{background:#ffb057!important;color:#1a0d02!important;white-space:nowrap;box-shadow:0 0 14px #ff9a3a;animation:cargoGlow 1.1s ease-in-out infinite alternate}@keyframes cargoGlow{to{box-shadow:0 0 26px 6px #ff9a3a}}
 text{fill:#cefbff;font:18px monospace;letter-spacing:2px}
 </style>
 <main><canvas id="sky"></canvas><canvas width="1600" height="739"></canvas><img id="frame" src="cockpit-frame.png" alt="">
 <a id="cargo" href="salvage-board.html"><span>MINE</span></a>
+<script>// 채굴선이 싣고 온 광석이 있으면 버튼을 UNLOAD(내리기)로 바꾸고 반짝임
+addEventListener("pageshow",()=>{let n=0;try{n=JSON.parse(localStorage.capturePending||"{}").cargo?.length||0}catch{}
+ const a=document.querySelector("#cargo");a.classList.toggle("full",n>0);a.firstElementChild.textContent=n?"UNLOAD "+n:"MINE"})</script>
 <a id="refinery" href="salvage-board.html#refinery"><span>REFINE</span></a>
 <button id="chart"><span>MAP</span></button>
 <a id="ship" href="repair-board.html"><span></span></a>
