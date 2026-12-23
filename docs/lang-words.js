@@ -60,6 +60,8 @@ CORE TEMP|중심 온도|中心温度|核心温度
 NO ORE. GO TO A GLOWING STAR AND MINE!|광석이 없어요. 빛나는 별로 가서 캐세요!|鉱石がない。光る星へ行って掘ろう!|没有矿石，去发光的星星采矿！
 SWING RATCHET SWING|흔들기 · 래칫 흔들기|揺れ · ラチェット 揺れ|摆动 · 棘轮 摆动
 SWING ROCKER SWING|흔들기 · 로커 흔들기|揺れ · ロッカー 揺れ|摆动 · 摇杆 摆动
+NO ROOM|자리 없음|空きなし|没有位置
+DRAG TO TURN THE SHIP. PICK A PART ON THE RIGHT TO TRY IT.|끌면 배가 돌아가요. 오른쪽에서 부품을 골라 끼워 보세요.|ドラッグで船が回る。右のパーツを選んで試そう。|拖动旋转飞船，在右侧选部件试装。
 LIGHT SPEED|빛의 속도|光速|光速
 ALT|고도|高度|高度
 ALT #|고도 #|高度 #|高度 #
